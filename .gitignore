@@ -37,5 +37,9 @@ external-resources/*
 node_modules/
 dist/
 
+# 接口测试实际运行时产生的响应导出（Apifox/IDE 缓存）
+server-api/http/http-client.env.json
+server-api/http/*.env.json
+
 # 本地记忆与工具缓存
 .workbuddy/

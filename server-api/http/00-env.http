@@ -1,0 +1,52 @@
+### 全局变量（本文件第一个执行；变量写入全局，其他文件可直接用）
+### 演示账号见种子数据：admin / inheritor01 / user01，密码统一 Admin@123456
+
+@baseUrl = http://localhost:7245
+@adminToken =
+@inheritorToken =
+@userToken =
+
+### 管理员登录（后续 /admin/** 请求依赖）
+# @name loginAdmin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "Admin@123456"
+}
+
+> {%
+  client.test("登录成功", () => {
+    client.assert(response.body.code === 0, "code 应为 0");
+  });
+  client.global.set("adminToken", response.body.data.accessToken);
+%}
+
+### 传承人登录
+# @name loginInheritor
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "inheritor01",
+  "password": "Admin@123456"
+}
+
+> {%
+  client.global.set("inheritorToken", response.body.data.accessToken);
+%}
+
+### 普通用户登录
+# @name loginUser
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "user01",
+  "password": "Admin@123456"
+}
+
+> {%
+  client.global.set("userToken", response.body.data.accessToken);
+%}

@@ -119,20 +119,103 @@ meta / tool / delta / sources / done / error
 
 前端用 `fetch` + `ReadableStream` 解析；服务端 120s 超时，`onCompletion/onTimeout/onError` 都必须落库。
 
-## 9. OpenAPI
+## 9. OpenAPI 注解
 
-- `springdoc-openapi-starter-webmvc-ui`，只在 `dev` profile 开启 UI；
-- 每个 Controller 加 `@Tag`，每个方法加 `@Operation(summary = "中文")`；
-- DTO/VO 字段加 `@Schema(description = "中文")`；
+- `springdoc-openapi-starter-webmvc-ui`，只在 `dev` profile 开启 UI，生产关闭；
+- 每个 Controller 加 `@Tag(name = "中文模块名")`，**tag 名与模块文档一一对应**，Apifox 导入后就是按模块分组；
+- 每个方法加 `@Operation(summary = "中文，动词开头")` 与 `@Operation(description = ...)`（一句话说清业务规则）；
+- DTO/VO 字段加 `@Schema(description = "中文", example = "真实值")`；`example` 必须能直接跑通；
 - 全局 `SecurityScheme` 声明 `bearerAuth`，受保护接口标 `@SecurityRequirement(name = "bearerAuth")`；
-- 构建时导出 `target/openapi.yaml`，交给前端；**契约变更必须先改注解并重新导出**，再通知前端。
+- 构建时导出到 `docs/api/openapi.yaml`。**不用 springdoc 的 maven 插件**——它要求构建期间有服务在跑，CI 和本地都容易挂；改为一个测试类在随机端口启动应用后抓取并落盘：
 
-## 10. 接口变更规则
+```java
+@SpringBootTest(webEnvironment = RANDOM_PORT)
+class OpenApiExportTest {
+
+    @LocalServerPort int port;
+
+    @Test
+    void exportOpenApiYaml() throws Exception {
+        String yaml = RestClient.create()
+                .get().uri("http://localhost:" + port + "/v3/api-docs.yaml")
+                .retrieve().body(String.class);
+        Files.writeString(Path.of("../docs/api/openapi.yaml"), yaml);
+    }
+}
+```
+
+`./mvnw test -Dtest=OpenApiExportTest` 即刷新文档；这份测试也顺带保证"应用能启动、注解没写坏"。
+
+`openapi.yaml` 是**生成物**：可以入库（方便 Gemini 和 Apifox 直接取用），但禁止手工编辑，改接口只能改注解后重新导出。
+
+## 10. 模块接口文档（给前端的主要交付物）
+
+一模块一篇：`docs/api/接口文档-<module>.md`。`<module>` 用包名短名：`auth`、`account`、`heritage`、`inheritor`、`work`、`mall`、`content`、`interaction`、`ai`、`admin`。
+
+固定六节，缺一节不算交付：
+
+### 10.1 模块职责
+
+一段话说明这个模块管什么、边界在哪（例如"只管商品资料与上下架，不碰订单"）。
+
+### 10.2 接口清单表
+
+| 方法 | 路径 | 权限 | 说明 | 对应页面 |
+|------|------|------|------|----------|
+| GET | `/public/heritage-projects` | 公开 | 项目分页列表 | 前台-项目列表 |
+| POST | `/admin/heritage-projects` | ADMIN | 新增项目 | 后台-项目管理 |
+
+"对应页面"一栏必须填，前端靠这列判断谁该调哪个接口。
+
+### 10.3 请求/响应示例
+
+```http
+POST /auth/login
+Content-Type: application/json
+
+{ "username": "admin", "password": "Admin@123456" }
+```
+
+```json
+{ "code": 0, "message": "ok", "data": { "accessToken": "eyJ...", "role": "ADMIN" }, "traceId": "3f7c1a" }
+```
+
+**示例响应必须是真实跑出来的**，ID 用种子数据里的值。禁止手写想象值——前端会照着它写死字段。
+
+### 10.4 错误码
+
+只列本模块会用到的，写清触发条件：
+
+| code | HTTP | 触发条件 |
+|------|------|----------|
+| 40901 | 409 | 项目已下架，不能重复提交审核 |
+
+### 10.5 状态与规则
+
+- 状态机：列出枚举值与合法迁移（`PENDING → APPROVED / REJECTED`）；
+- 归属校验：哪些接口只能操作自己的资源；
+- 边界值：分页上限、金额范围、时间窗、名额。
+
+### 10.6 前端实现建议
+
+写给 Gemini 的落地提示，**只管数据与交互，不管视觉**：
+
+- 哪些接口返回字典需要缓存（分类、级别、状态枚举）；
+- 列表用哪种分页（页码 / 滚动加载）、是否需要防抖搜索；
+- 哪些字段后端已格式化、哪些要前端算（例如 `statusLabel` 后端给，金额前端只显示）；
+- 有哪些空态、加载态、错误态要处理；
+- 该模块有哪些交互分支（例如"审核驳回必须填意见"）。
+
+## 11. 接口变更规则
+
+后端先行、前端后接，所以变更成本低，但仍要留痕：
 
 | 变更 | 是否允许 | 做法 |
 |------|----------|------|
 | 新增可选字段 | 允许 | 直接加，前端忽略即可 |
-| 新增必填字段 | 需通知 | 先与前端确认默认值 |
-| 改字段名/语义 | 禁止 | 新增字段，旧字段保留一个版本 |
-| 删字段 | 需通知 | 标记 deprecated，下一版删除 |
-| 改 URL | 禁止 | 新增路径，旧路径保留转发 |
+| 新增必填字段 | 允许 | 同时给默认值，文档标注"必填但兼容旧调用" |
+| 改字段名/语义 | 避免 | 若必须改，同批更新文档并在交付记录写 `BREAKING` |
+| 删字段 / 改 URL | 避免 | 后端未交付前端前可自由改；一旦文档发给 Gemini，按 `BREAKING` 记录 |
+| 改业务规则 | 允许 | 更新文档 §10.5，并说明对已实现页面的影响 |
+
+每次模块交付时，在交付记录里写一行"接口变更"：新增 N 个、修改 M 个、删除 K 个；有 `BREAKING` 必须单独标红。

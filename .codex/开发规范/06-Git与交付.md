@@ -31,14 +31,17 @@ chore(deps): 引入 hypersistence-utils
 
 ```
 1. 变更清单      新增/修改的类、表、接口
-2. 接口变更      URL、入参、出参、错误码；是否已更新 openapi.yaml
-3. 数据库变更    迁移文件名、影响表、是否需要回填
-4. 测试结果      ./mvnw verify 摘要 + 新增用例列表
-5. 规范自检表    见 §4
-6. 已知风险      未覆盖场景、待确认事项
+2. 接口文档      docs/api/接口文档-<module>.md（六节齐全）
+3. 测试集        server-api/http/<序号>-<module>.http（可不改参数连跑通过）
+4. 数据库变更    迁移文件名、影响表、是否需要回填
+5. 测试结果      ./mvnw verify 摘要 + 新增用例列表 + 接口变更计数
+6. 规范自检表    见 §4
+7. 已知风险      未覆盖场景、待确认事项
 ```
 
 写入 `.codex/交付记录/YYYY-MM-DD-<模块>.md`，并在 `00-索引.md` 的"当前进度"更新状态。
+
+**接口文档写在代码同批提交里**，不要代码先合并、文档后补。交付记录里必须有一行接口变更计数：`新增 N / 修改 M / 删除 K`，有 `BREAKING` 单独标出并说明前端受影响页面。
 
 ## 4. 规范自检表（每次交付必填）
 
@@ -58,7 +61,9 @@ chore(deps): 引入 hypersistence-utils
 | 写接口有归属校验（传承人/用户资源） | ☐ |
 | 关键动作有日志，无敏感信息 | ☐ |
 | 新增核心逻辑有测试，`./mvnw verify` 通过 | ☐ |
-| OpenAPI 已更新并导出 | ☐ |
+| 接口文档六节齐全，示例响应为真实运行结果 | ☐ |
+| `.http` 测试集不需改参数即可连跑通过 | ☐ |
+| `openapi.yaml` 已重新导出且与代码一致 | ☐ |
 
 任一项不通过，不提交审核。
 
@@ -66,7 +71,7 @@ chore(deps): 引入 hypersistence-utils
 
 不需要看全部代码，重点看五处：
 
-1. **接口契约**：URL、入参、出参与 `openapi.yaml` 是否一致；
+1. **接口文档**：`docs/api/接口文档-<module>.md` 的六节是否齐全，示例响应与 `.http` 实跑结果是否一致；
 2. **权限**：这个接口普通用户/传承人能不能越权调到；
 3. **状态流转**：审核、订单、报名是否有非法跃迁；
 4. **钱与库存**：金额是否后端算、库存是否可能为负；
@@ -88,8 +93,9 @@ chore(deps): 引入 hypersistence-utils
 - 新增迁移 V3__account_token.sql
 
 ## 接口
-- POST /auth/login（新增）
-- POST /auth/refresh（新增）
+- 新增 8 / 修改 0 / 删除 0，无 BREAKING
+- 文档：docs/api/接口文档-auth.md
+- 测试集：server-api/http/01-auth.http
 
 ## 测试
 - ./mvnw verify：42 passed
