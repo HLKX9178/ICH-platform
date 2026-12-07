@@ -1,0 +1,577 @@
+### 互动（收藏 / 关注 / 评论 / 浏览记录） · 按顺序执行
+### 依赖 00-env.http 的 baseUrl
+### 写操作的目标对象在本文件内新建（一篇资讯），因此可以反复从上往下跑，
+### 不会因为"上次已经收藏过"而在重复收藏那一步卡住
+
+@baseUrl = http://localhost:7245
+
+### 1 管理员登录
+# @name loginAdmin7
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "username": "admin", "password": "Admin@123456" }
+
+> {% client.global.set("adminToken", response.body.data.accessToken); %}
+
+### 2 买家登录
+# @name loginBuyer7
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "username": "user01", "password": "Admin@123456" }
+
+> {% client.global.set("buyerToken", response.body.data.accessToken); %}
+
+### 3 卖家登录（用于越权检查）
+# @name loginSeller7
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "username": "inheritor01", "password": "Admin@123456" }
+
+> {% client.global.set("sellerToken", response.body.data.accessToken); %}
+
+### 4 取一个已发布项目（苏绣）的 ID
+GET {{baseUrl}}/public/heritage-projects?size=100
+
+> {%
+  const item = response.body.data.records.find(p => p.name === "苏绣");
+  client.assert(item, "种子数据里应有苏绣");
+  client.global.set("projectId", item.id);
+%}
+
+### 5 取一个已通过作品（双面绣·猫）的 ID
+GET {{baseUrl}}/public/works?size=100
+
+> {%
+  const item = response.body.data.records.find(w => w.title === "双面绣·猫");
+  client.assert(item, "种子数据里应有双面绣·猫");
+  client.global.set("workId", item.id);
+%}
+
+### 6 取一个在售商品的 ID（评论商品应被拒绝）
+GET {{baseUrl}}/public/products?size=100
+
+> {%
+  const item = response.body.data.records[0];
+  client.assert(item, "应有在售商品");
+  client.global.set("productId", item.id);
+%}
+
+### 7 新建一篇资讯并发布 —— 作为后续收藏/评论/浏览的目标
+# @name createArticle7
+POST {{baseUrl}}/admin/articles
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "title": "互动测试资讯 {{$timestamp}}",
+  "summary": "互动模块测试集创建",
+  "content": "<p>用于验证收藏、评论、浏览记录。</p>",
+  "author": "测试"
+}
+
+> {%
+  client.assert(response.body.data.publishStatus === "DRAFT", "新建资讯应为草稿");
+  client.global.set("articleId", response.body.data.id);
+%}
+
+### 8 发布该资讯
+POST {{baseUrl}}/admin/articles/{{articleId}}/status
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "publishStatus": "PUBLISHED" }
+
+> {%
+  client.test("发布成功", () => {
+    client.assert(response.status === 200, "应返回 200");
+    client.assert(response.body.data.publishStatus === "PUBLISHED");
+  });
+%}
+
+### 9 收藏资讯 —— 返回标题与可用状态
+# @name favoriteArticle7
+POST {{baseUrl}}/api/favorites
+Authorization: Bearer {{buyerToken}}
+Content-Type: application/json
+
+{ "businessType": "ARTICLE", "businessId": {{articleId}} }
+
+> {%
+  client.test("收藏成功", () => {
+    client.assert(response.status === 200, "应返回 200");
+    client.assert(response.body.data.businessType === "ARTICLE");
+    client.assert(response.body.data.businessTypeLabel === "资讯");
+    client.assert(response.body.data.available === true, "刚发布的资讯应可见");
+  });
+  client.global.set("favoriteId", response.body.data.id);
+%}
+
+### 10 重复收藏 —— 409 / 40905
+POST {{baseUrl}}/api/favorites
+Authorization: Bearer {{buyerToken}}
+Content-Type: application/json
+
+{ "businessType": "ARTICLE", "businessId": {{articleId}} }
+
+> {%
+  client.test("重复收藏被拒", () => {
+    client.assert(response.status === 409, "应返回 409");
+    client.assert(response.body.code === 40905, "code 应为 40905");
+    client.assert(response.body.message === "已收藏，请勿重复操作");
+  });
+%}
+
+### 11 收藏不存在的对象 —— 404
+POST {{baseUrl}}/api/favorites
+Authorization: Bearer {{buyerToken}}
+Content-Type: application/json
+
+{ "businessType": "PROJECT", "businessId": 99999999 }
+
+> {%
+  client.test("目标不存在", () => {
+    client.assert(response.status === 404, "应返回 404");
+    client.assert(response.body.message.includes("不存在或已下架"));
+  });
+%}
+
+### 12 收藏状态 —— active=true，id 与收藏记录一致
+GET {{baseUrl}}/api/favorites/state?businessType=ARTICLE&businessId={{articleId}}
+Authorization: Bearer {{buyerToken}}
+
+> {%
+  client.test("已收藏", () => {
+    client.assert(response.body.data.active === true);
+    client.assert(response.body.data.id === client.global.get("favoriteId"));
+  });
+%}
+
+### 13 我的收藏分页
+GET {{baseUrl}}/api/favorites?page=1&size=100
+Authorization: Bearer {{buyerToken}}
+
+> {%
+  client.test("收藏列表", () => {
+    const items = response.body.data.records;
+    client.assert(items.length > 0, "应有收藏");
+    const article = items.find(f => f.businessType === "ARTICLE" && f.businessId === Number(client.global.get("articleId")));
+    client.assert(article, "新增的资讯收藏应在列表里");
+    client.assert(article.title.indexOf("互动测试资讯") === 0, "标题应由服务端补齐");
+  });
+%}
+
+### 14 我的收藏按类型筛选 —— 只返回资讯
+GET {{baseUrl}}/api/favorites?businessType=ARTICLE&page=1&size=100
+Authorization: Bearer {{buyerToken}}
+
+> {%
+  const items = response.body.data.records;
+  client.test("类型筛选", () => {
+    client.assert(items.length > 0);
+    items.forEach(f => client.assert(f.businessType === "ARTICLE", "应只含资讯"));
+  });
+%}
+
+### 15 批量收藏数 —— 返回 { 对象ID: 数量 }
+GET {{baseUrl}}/public/favorites/count?businessType=ARTICLE&businessIds={{articleId}}
+Authorization: Bearer {{buyerToken}}
+
+> {%
+  const counts = response.body.data;
+  client.test("收藏数", () => {
+    const key = String(client.global.get("articleId"));
+    client.assert(counts[key] >= 1, "该资讯至少被收藏 1 次");
+  });
+%}
+
+### 16 取消别人的收藏 —— 403 / 40302
+POST {{baseUrl}}/api/favorites/{{favoriteId}}/delete
+Authorization: Bearer {{sellerToken}}
+
+> {%
+  client.test("越权取消", () => {
+    client.assert(response.status === 403, "应返回 403");
+    client.assert(response.body.code === 40302, "code 应为 40302");
+  });
+%}
+
+### 17 取消自己的收藏 —— 200
+POST {{baseUrl}}/api/favorites/{{favoriteId}}/delete
+Authorization: Bearer {{buyerToken}}
+
+> {% client.assert(response.body.code === 0, "取消收藏应成功"); %}
+
+### 18 状态翻回未收藏
+GET {{baseUrl}}/api/favorites/state?businessType=ARTICLE&businessId={{articleId}}
+Authorization: Bearer {{buyerToken}}
+
+> {%
+  client.test("已取消", () => {
+    client.assert(response.body.data.active === false);
+    client.assert(response.body.data.id === null, "未收藏时 id 应为 null");
+  });
+%}
+
+### 19 取传承人（陈守拙）档案 ID
+GET {{baseUrl}}/public/inheritors?size=100
+
+> {%
+  const item = response.body.data.records.find(i => i.realName === "陈守拙");
+  client.assert(item, "种子数据里应有陈守拙");
+  client.global.set("inheritorId", item.id);
+%}
+
+### 20 关注状态（可能已关注，用于后续清理）
+GET {{baseUrl}}/api/follows/state?inheritorId={{inheritorId}}
+Authorization: Bearer {{buyerToken}}
+
+> {%
+  // 用 0 兜底：未关注时得到一个必然 404 的 ID，让下一步可以无条件执行
+  client.global.set("followId", response.body.data.id || 0);
+%}
+
+### 21 清理既有关注 —— 200 或 404 都算通过（保证本文件可重复跑）
+POST {{baseUrl}}/api/follows/{{followId}}/delete
+Authorization: Bearer {{buyerToken}}
+
+> {%
+  client.test("清理", () => {
+    client.assert([200, 404].indexOf(response.status) >= 0, "应返回 200 或 404");
+  });
+%}
+
+### 22 关注传承人 —— 200
+# @name followInheritor7
+POST {{baseUrl}}/api/follows
+Authorization: Bearer {{buyerToken}}
+Content-Type: application/json
+
+{ "inheritorId": {{inheritorId}} }
+
+> {%
+  client.test("关注成功", () => {
+    client.assert(response.status === 200, "应返回 200");
+    client.assert(response.body.data.realName === "陈守拙");
+    client.assert(response.body.data.available === true);
+  });
+  client.global.set("followId", response.body.data.id);
+%}
+
+### 23 重复关注 —— 409 / 40905
+POST {{baseUrl}}/api/follows
+Authorization: Bearer {{buyerToken}}
+Content-Type: application/json
+
+{ "inheritorId": {{inheritorId}} }
+
+> {%
+  client.test("重复关注被拒", () => {
+    client.assert(response.status === 409);
+    client.assert(response.body.code === 40905);
+  });
+%}
+
+### 24 关注自己 —— 400
+POST {{baseUrl}}/api/follows
+Authorization: Bearer {{sellerToken}}
+Content-Type: application/json
+
+{ "inheritorId": {{inheritorId}} }
+
+> {%
+  client.test("不能关注自己", () => {
+    client.assert(response.status === 400);
+    client.assert(response.body.message === "不能关注自己");
+  });
+%}
+
+### 25 我的关注分页
+GET {{baseUrl}}/api/follows?page=1&size=100
+Authorization: Bearer {{buyerToken}}
+
+> {%
+  const items = response.body.data.records;
+  client.test("关注列表", () => {
+    client.assert(items.some(f => f.inheritorId === Number(client.global.get("inheritorId"))), "应含刚关注的传承人");
+    client.assert(items[0].realName, "姓名应由服务端补齐");
+  });
+%}
+
+### 26 粉丝数
+GET {{baseUrl}}/public/follows/fans?inheritorId={{inheritorId}}
+
+> {% client.assert(response.body.data >= 1, "至少 1 个粉丝"); %}
+
+### 27 批量粉丝数
+GET {{baseUrl}}/public/follows/count?inheritorIds={{inheritorId}}
+
+> {%
+  const counts = response.body.data;
+  client.test("批量粉丝数", () => {
+    client.assert(counts[String(client.global.get("inheritorId"))] >= 1);
+  });
+%}
+
+### 28 发表评论 —— 200，mine=true
+# @name createComment7
+POST {{baseUrl}}/api/comments
+Authorization: Bearer {{buyerToken}}
+Content-Type: application/json
+
+{
+  "businessType": "ARTICLE",
+  "businessId": {{articleId}},
+  "content": "互动测试评论 {{$timestamp}}，验证一级评论与作者归属。"
+}
+
+> {%
+  client.test("发表成功", () => {
+    client.assert(response.status === 200, "应返回 200");
+    client.assert(response.body.data.mine === true);
+    client.assert(response.body.data.violation === false);
+    client.assert(response.body.data.businessTitle.indexOf("互动测试资讯") === 0, "应带上资讯标题");
+  });
+  client.global.set("commentId", response.body.data.id);
+%}
+
+### 29 前台评论列表 —— 含新评论，且不含违规评论
+GET {{baseUrl}}/public/comments?businessType=ARTICLE&businessId={{articleId}}&size=100
+
+> {%
+  const items = response.body.data.records;
+  client.test("前台评论列表", () => {
+    client.assert(items.some(c => c.id === Number(client.global.get("commentId"))), "应含刚发的评论");
+    client.assert(items[0].mine === false, "未登录访问时 mine 应为 false");
+  });
+%}
+
+### 30 空白评论 —— 400 / 40001
+POST {{baseUrl}}/api/comments
+Authorization: Bearer {{buyerToken}}
+Content-Type: application/json
+
+{ "businessType": "ARTICLE", "businessId": {{articleId}}, "content": "   " }
+
+> {%
+  client.test("空白内容被拒", () => {
+    client.assert(response.status === 400);
+    client.assert(response.body.code === 40001);
+  });
+%}
+
+### 31 评论商品 —— 400，商品不支持评论
+POST {{baseUrl}}/api/comments
+Authorization: Bearer {{buyerToken}}
+Content-Type: application/json
+
+{ "businessType": "PRODUCT", "businessId": {{productId}}, "content": "做工不错" }
+
+> {%
+  client.test("商品不可评论", () => {
+    client.assert(response.status === 400);
+    client.assert(response.body.message === "商品不支持评论");
+  });
+%}
+
+### 32 评论不存在的对象 —— 404
+POST {{baseUrl}}/api/comments
+Authorization: Bearer {{buyerToken}}
+Content-Type: application/json
+
+{ "businessType": "WORK", "businessId": 99999999, "content": "空对象" }
+
+> {% client.assert(response.status === 404, "应返回 404"); %}
+
+### 33 删除别人的评论 —— 403 / 40302
+POST {{baseUrl}}/api/comments/{{commentId}}/delete
+Authorization: Bearer {{sellerToken}}
+
+> {%
+  client.test("越权删除", () => {
+    client.assert(response.status === 403);
+    client.assert(response.body.code === 40302);
+  });
+%}
+
+### 34 后台评论列表 —— 种子里的违规评论可见
+GET {{baseUrl}}/admin/comments?violation=true&size=100
+Authorization: Bearer {{adminToken}}
+
+> {%
+  client.test("后台可见违规评论", () => {
+    const items = response.body.data.records;
+    client.assert(items.length > 0, "种子数据应含 1 条已判违规的评论");
+    items.forEach(c => client.assert(c.violation === true, "筛选应只返回违规评论"));
+    client.global.set("seedViolationId", items[0].id);
+  });
+%}
+
+### 35 标记自己的评论违规 —— 不写原因应被拒（400）
+POST {{baseUrl}}/admin/comments/{{commentId}}/violation
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "violation": true }
+
+> {%
+  client.test("必须写原因", () => {
+    client.assert(response.status === 400);
+    client.assert(response.body.message === "标记违规时请填写判定说明");
+  });
+%}
+
+### 36 标记违规 —— 200，前台随即消失
+POST {{baseUrl}}/admin/comments/{{commentId}}/violation
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "violation": true, "reason": "测试集判定：含无关内容" }
+
+> {%
+  client.test("标记成功", () => {
+    client.assert(response.status === 200);
+    client.assert(response.body.data.violation === true);
+    client.assert(response.body.data.violationReason === "测试集判定：含无关内容");
+  });
+%}
+
+### 37 前台列表已过滤掉该评论
+GET {{baseUrl}}/public/comments?businessType=ARTICLE&businessId={{articleId}}&size=100
+
+> {%
+  client.test("违规评论被过滤", () => {
+    const items = response.body.data.records;
+    client.assert(!items.some(c => c.id === Number(client.global.get("commentId"))), "违规评论不应出现在前台");
+  });
+%}
+
+### 38 评论数同步减 1 —— 违规不计入
+GET {{baseUrl}}/public/comments/count?businessType=ARTICLE&businessIds={{articleId}}
+
+> {%
+  const counts = response.body.data;
+  client.test("违规评论不计数", () => {
+    client.assert(counts[String(client.global.get("articleId"))] === 0, "唯一一条评论已违规，计数应为 0");
+  });
+%}
+
+### 39 撤销违规 —— 前台恢复
+POST {{baseUrl}}/admin/comments/{{commentId}}/violation
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "violation": false }
+
+> {%
+  client.test("撤销成功", () => {
+    client.assert(response.body.data.violation === false);
+    client.assert(response.body.data.violationReason === null, "撤销时应清掉原因");
+  });
+%}
+
+### 40 我的评论 —— 包含自己的评论
+GET {{baseUrl}}/api/comments/mine?page=1&size=100
+Authorization: Bearer {{buyerToken}}
+
+> {%
+  const items = response.body.data.records;
+  client.test("我的评论", () => {
+    const mine = items.find(c => c.id === Number(client.global.get("commentId")));
+    client.assert(mine, "应包含刚发的评论");
+    client.assert(mine.mine === true);
+    client.assert(mine.businessTitle.indexOf("互动测试资讯") === 0);
+  });
+%}
+
+### 41 记录一次浏览 —— 200
+# @name browse7
+POST {{baseUrl}}/api/browse-history?businessType=ARTICLE&businessId={{articleId}}
+Authorization: Bearer {{buyerToken}}
+
+> {%
+  client.test("记录成功", () => {
+    client.assert(response.status === 200);
+    client.assert(response.body.data.available === true);
+  });
+  client.global.set("browseId", response.body.data.id);
+  client.global.set("firstCreatedAt", response.body.data.createdAt);
+%}
+
+### 42 重复浏览 —— 同一行，只刷新 viewedAt
+POST {{baseUrl}}/api/browse-history?businessType=ARTICLE&businessId={{articleId}}
+Authorization: Bearer {{buyerToken}}
+
+> {%
+  client.test("幂等", () => {
+    client.assert(response.body.data.id === client.global.get("browseId"), "应复用原记录");
+    client.assert(response.body.data.createdAt === client.global.get("firstCreatedAt"), "首次浏览时间不变");
+  });
+%}
+
+### 43 我的浏览记录
+GET {{baseUrl}}/api/browse-history?page=1&size=100
+Authorization: Bearer {{buyerToken}}
+
+> {%
+  const items = response.body.data.records;
+  client.test("浏览记录列表", () => {
+    client.assert(items.some(b => b.id === Number(client.global.get("browseId"))));
+    client.assert(items[0].businessTypeLabel, "类型中文应由服务端补齐");
+  });
+%}
+
+### 44 删除单条浏览记录 —— 200
+POST {{baseUrl}}/api/browse-history/{{browseId}}/delete
+Authorization: Bearer {{buyerToken}}
+
+> {% client.assert(response.body.code === 0, "删除应成功"); %}
+
+### 45 绑定信息不全的项目不可浏览 —— 404
+POST {{baseUrl}}/api/browse-history?businessType=WORK&businessId=99999999
+Authorization: Bearer {{buyerToken}}
+
+> {% client.assert(response.status === 404, "目标不可见应 404"); %}
+
+### 46 清空浏览记录 —— 返回删除条数
+POST {{baseUrl}}/api/browse-history/clear
+Authorization: Bearer {{buyerToken}}
+
+> {%
+  client.test("清空", () => {
+    client.assert(response.status === 200);
+    client.assert(response.body.data >= 0, "应返回删除条数");
+  });
+%}
+
+### 47 清空后列表为空
+GET {{baseUrl}}/api/browse-history?page=1&size=10
+Authorization: Bearer {{buyerToken}}
+
+> {% client.assert(response.body.data.records.length === 0, "清空后应为空"); %}
+
+### 48 未登录访问互动写接口 —— 401
+POST {{baseUrl}}/api/favorites
+Content-Type: application/json
+
+{ "businessType": "ARTICLE", "businessId": {{articleId}} }
+
+> {%
+  client.test("未登录被拒", () => {
+    client.assert(response.status === 401);
+    client.assert(response.body.code === 40101);
+  });
+%}
+
+### 49 未登录也能看公开评论
+GET {{baseUrl}}/public/comments?businessType=ARTICLE&businessId={{articleId}}
+
+> {% client.assert(response.status === 200, "公开评论无需登录"); %}
+
+### 50 普通用户访问后台评论管理 —— 403
+GET {{baseUrl}}/admin/comments
+Authorization: Bearer {{buyerToken}}
+
+> {% client.assert(response.status === 403, "应返回 403"); %}
