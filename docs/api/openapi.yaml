@@ -11,11 +11,196 @@ info:
     name: ICH Platform
   version: v0.1
 servers:
-- url: http://localhost:59375
+- url: http://localhost:50560
   description: Generated server url
 security:
 - bearerAuth: []
 paths:
+  /inheritor/works:
+    get:
+      tags:
+      - 我的作品
+      summary: 我的作品分页
+      description: 含待审与驳回；可按状态、项目筛选
+      operationId: page_2
+      parameters:
+      - name: auditStatus
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - PENDING
+          - PASSED
+          - REJECTED
+      - name: projectId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 10
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultPageResultWorkListVO"
+    post:
+      tags:
+      - 我的作品
+      summary: 新增作品
+      description: 初始状态 PENDING，档案未通过审核时不允许发布
+      operationId: create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkSaveDTO"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultWorkDetailVO"
+  /inheritor/works/{id}:
+    get:
+      tags:
+      - 我的作品
+      summary: 我的作品详情
+      description: 含未通过审核的作品，供作者看驳回原因
+      operationId: detail_2
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultWorkDetailVO"
+    post:
+      tags:
+      - 我的作品
+      summary: 修改作品
+      description: 修改后状态退回 PENDING，需重新审核
+      operationId: update
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkSaveDTO"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultWorkDetailVO"
+  /inheritor/works/{id}/images/save:
+    post:
+      tags:
+      - 我的作品
+      summary: 整组保存图集
+      description: 传空数组表示清空；顺序即展示顺序
+      operationId: saveImages
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkImageSaveDTO"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultListWorkImageVO"
+  /inheritor/works/{id}/hotspots/save:
+    post:
+      tags:
+      - 我的作品
+      summary: 整组保存热点
+      description: 坐标是相对封面图的百分比（0–100）
+      operationId: saveHotspots
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkHotspotSaveDTO"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultListWorkHotspotVO"
+  /inheritor/works/{id}/delete:
+    post:
+      tags:
+      - 我的作品
+      summary: 删除作品
+      description: 图集与热点由数据库级联清理
+      operationId: delete
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultVoid"
   /inheritor/profile:
     get:
       tags:
@@ -35,7 +220,7 @@ paths:
       - 传承人档案
       summary: 更新我的传承人档案
       description: 已通过的档案被修改后会退回待审核，上一轮审核意见清空
-      operationId: update
+      operationId: update_1
       requestBody:
         content:
           application/json:
@@ -149,13 +334,121 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ResultLoginVO"
+  /admin/works/{id}/audit:
+    post:
+      tags:
+      - 作品审核
+      summary: 审核作品
+      description: 通过或驳回；驳回必须填写意见
+      operationId: audit
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkAuditDTO"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultWorkDetailVO"
+  /admin/lineage:
+    get:
+      tags:
+      - 师承管理
+      summary: 师承关系分页
+      description: 可按师父或徒弟的档案 ID 筛选
+      operationId: page_4
+      parameters:
+      - name: masterId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: apprenticeId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 10
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultPageResultLineageRelationVO"
+    post:
+      tags:
+      - 师承管理
+      summary: 登记师承关系
+      description: 双方都必须是已通过审核的传承人；成环会被拒绝并返回 40902
+      operationId: create_1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LineageSaveDTO"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultLineageRelationVO"
+  /admin/lineage/{id}/delete:
+    post:
+      tags:
+      - 师承管理
+      summary: 删除师承关系
+      description: 只删关系，不影响双方的档案
+      operationId: delete_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultVoid"
   /admin/inheritors/{id}/audit:
     post:
       tags:
       - 传承人审核
       summary: 审核传承人档案
       description: 结论为 REJECTED 时必须填写审核意见
-      operationId: audit
+      operationId: audit_1
       parameters:
       - name: id
         in: path
@@ -182,7 +475,7 @@ paths:
       - 项目管理
       summary: 项目分页列表
       description: 含草稿与已下架；支持门类、级别、状态、关键字筛选
-      operationId: page_1
+      operationId: page_6
       parameters:
       - name: categoryId
         in: query
@@ -240,7 +533,7 @@ paths:
       - 项目管理
       summary: 新增项目
       description: 初始状态为 DRAFT，需单独调用发布接口
-      operationId: create
+      operationId: create_2
       requestBody:
         content:
           application/json:
@@ -259,7 +552,7 @@ paths:
       tags:
       - 项目管理
       summary: 项目详情（编辑用）
-      operationId: detail
+      operationId: detail_4
       parameters:
       - name: id
         in: path
@@ -278,7 +571,7 @@ paths:
       tags:
       - 项目管理
       summary: 修改项目
-      operationId: update_1
+      operationId: update_2
       parameters:
       - name: id
         in: path
@@ -386,7 +679,7 @@ paths:
       - 项目管理
       summary: 删除项目
       description: 媒体与关联关系由数据库级联清理
-      operationId: delete
+      operationId: delete_2
       parameters:
       - name: id
         in: path
@@ -419,7 +712,7 @@ paths:
       tags:
       - 门类管理
       summary: 新增门类
-      operationId: create_1
+      operationId: create_3
       requestBody:
         content:
           application/json:
@@ -438,7 +731,7 @@ paths:
       tags:
       - 门类管理
       summary: 修改门类
-      operationId: update_2
+      operationId: update_3
       parameters:
       - name: id
         in: path
@@ -492,7 +785,7 @@ paths:
       - 门类管理
       summary: 删除门类
       description: 门类下还有项目时拒绝删除
-      operationId: delete_1
+      operationId: delete_3
       parameters:
       - name: id
         in: path
@@ -613,6 +906,156 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ResultVoid"
+  /public/works:
+    get:
+      tags:
+      - 作品（公开）
+      summary: 作品分页列表
+      description: 只返回已通过审核的作品；代表作排前
+      operationId: page
+      parameters:
+      - name: projectId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: inheritorId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 10
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultPageResultWorkListVO"
+  /public/works/{id}:
+    get:
+      tags:
+      - 作品（公开）
+      summary: 作品详情
+      description: 含图集与热点；累加浏览量，未通过审核返回 404
+      operationId: detail
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultWorkDetailVO"
+  /public/inheritors:
+    get:
+      tags:
+      - 传承人（公开）
+      summary: 传承人分页列表
+      description: 只返回已通过审核的传承人；支持姓名/流派关键字与领域码筛选
+      operationId: page_1
+      parameters:
+      - name: keyword
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: fieldCode
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 10
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultPageResultPublicInheritorVO"
+  /public/inheritors/{id}:
+    get:
+      tags:
+      - 传承人（公开）
+      summary: 传承人详情
+      description: 含档案、已发布项目、代表作与一层师承；未通过审核返回 404
+      operationId: detail_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultPublicInheritorDetailVO"
+  /public/inheritors/{id}/lineage:
+    get:
+      tags:
+      - 传承人（公开）
+      summary: 师承星图
+      description: 双向展开 depth 层（默认 2、上限 4），只含已通过审核的传承人
+      operationId: lineage
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: depth
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 2
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultLineageGraphVO"
   /public/heritage-projects:
     get:
       tags:
@@ -698,6 +1141,20 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ResultListCategoryVO"
+  /inheritor/lineage:
+    get:
+      tags:
+      - 我的师承
+      summary: 我的师承
+      description: 返回直接师父与直接徒弟，同时给出可绘图的 nodes/links
+      operationId: mine_1
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultLineageGraphVO"
   /auth/me:
     get:
       tags:
@@ -712,13 +1169,77 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ResultMeVO"
+  /admin/works:
+    get:
+      tags:
+      - 作品审核
+      summary: 作品审核队列
+      description: 可按状态与标题关键字筛选；不传状态即全部
+      operationId: page_3
+      parameters:
+      - name: auditStatus
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - PENDING
+          - PASSED
+          - REJECTED
+      - name: keyword
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 10
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultPageResultWorkListVO"
+  /admin/works/{id}:
+    get:
+      tags:
+      - 作品审核
+      summary: 作品详情（审核用）
+      description: 含图集与热点，便于判断图文是否相符
+      operationId: detail_3
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultWorkDetailVO"
   /admin/inheritors:
     get:
       tags:
       - 传承人审核
       summary: 传承人档案分页列表
       description: 默认按提交时间正序，待审核的排在前面便于处理
-      operationId: page
+      operationId: page_5
       parameters:
       - name: auditStatus
         in: query
@@ -761,7 +1282,7 @@ paths:
       - 账号管理
       summary: 账号分页列表
       description: 支持用户名模糊搜索、角色与状态筛选，按创建时间倒序
-      operationId: page_2
+      operationId: page_7
       parameters:
       - name: keyword
         in: query
@@ -808,6 +1329,286 @@ paths:
                 $ref: "#/components/schemas/ResultPageResultAccountListVO"
 components:
   schemas:
+    WorkSaveDTO:
+      required:
+      - title
+      type: object
+      properties:
+        projectId:
+          type: integer
+          description: 所属非遗项目 ID，可为空
+          format: int64
+          example: 1
+        title:
+          maxLength: 100
+          minLength: 0
+          type: string
+          description: 作品标题
+          example: 双面绣·猫
+        cover:
+          maxLength: 255
+          minLength: 0
+          type: string
+          description: 封面图地址
+          example: /files/demo/work-suxiu-cat.jpg
+        summary:
+          maxLength: 500
+          minLength: 0
+          type: string
+          description: 一句话简介
+          example: 同一块底料两面异色，正反皆可观
+        description:
+          maxLength: 20000
+          minLength: 0
+          type: string
+          description: 富文本正文
+        representative:
+          type: boolean
+          description: 是否代表作；设为 true 时会自动取消该传承人原有的代表作
+          example: true
+      description: 作品保存
+    InheritorBriefVO:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: 传承人档案 ID
+          format: int64
+          example: 1
+        realName:
+          type: string
+          description: 真实姓名
+          example: 陈守拙
+        styleSchool:
+          type: string
+          description: 流派
+          example: 苏绣·平针
+        avatar:
+          type: string
+          description: 头像
+      description: 传承人摘要
+    ResultWorkDetailVO:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/WorkDetailVO"
+        traceId:
+          type: string
+    WorkDetailVO:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: 作品 ID
+          format: int64
+          example: 1
+        title:
+          type: string
+          description: 标题
+          example: 双面绣·猫
+        cover:
+          type: string
+          description: 封面图
+        summary:
+          type: string
+          description: 一句话简介
+        description:
+          type: string
+          description: 富文本正文
+        representative:
+          type: boolean
+          description: 是否代表作
+          example: true
+        auditStatus:
+          type: string
+          description: 审核状态
+          example: PASSED
+          enum:
+          - PENDING
+          - PASSED
+          - REJECTED
+        reviewComment:
+          type: string
+          description: 审核意见；驳回原因写在这里
+        reviewedAt:
+          type: string
+          description: 审核时间；未审核为 null
+          format: date-time
+          example: 2026-12-07T17:40:12+08:00
+        projectId:
+          type: integer
+          description: 所属项目 ID
+          format: int64
+          example: 1
+        projectName:
+          type: string
+          description: 所属项目名称
+          example: 苏绣
+        inheritor:
+          $ref: "#/components/schemas/InheritorBriefVO"
+        images:
+          type: array
+          description: 图集，按 sortOrder 升序
+          items:
+            $ref: "#/components/schemas/WorkImageVO"
+        hotspots:
+          type: array
+          description: 热点，按 sortOrder 升序
+          items:
+            $ref: "#/components/schemas/WorkHotspotVO"
+        viewCount:
+          type: integer
+          description: 浏览量
+          format: int32
+          example: 12
+        createdAt:
+          type: string
+          description: 提交时间
+          format: date-time
+          example: 2026-12-07T17:20:00+08:00
+        updatedAt:
+          type: string
+          description: 最后修改时间
+          format: date-time
+          example: 2026-12-07T17:20:00+08:00
+      description: 作品详情
+    WorkHotspotVO:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: 热点 ID
+          format: int64
+          example: 1
+        xPercent:
+          type: number
+          description: 水平位置百分比
+          example: 42.5
+        yPercent:
+          type: number
+          description: 垂直位置百分比
+          example: 38.0
+        title:
+          type: string
+          description: 标题
+          example: 猫眼·接针
+        description:
+          type: string
+          description: 讲解内容
+        sortOrder:
+          type: integer
+          description: 排序值
+          format: int32
+          example: 0
+      description: 作品热点
+    WorkImageVO:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: 图片 ID
+          format: int64
+          example: 1
+        url:
+          type: string
+          description: 图片地址
+          example: /files/demo/work-suxiu-cat-1.jpg
+        caption:
+          type: string
+          description: 图片说明
+          example: 正面·卧猫
+        sortOrder:
+          type: integer
+          description: 排序值
+          format: int32
+          example: 0
+      description: 作品图片
+    Item:
+      required:
+      - url
+      type: object
+      properties:
+        url:
+          maxLength: 500
+          minLength: 0
+          type: string
+          description: 图片地址
+          example: /files/demo/work-suxiu-cat-1.jpg
+        caption:
+          maxLength: 100
+          minLength: 0
+          type: string
+          description: 图片说明
+          example: 正面·卧猫
+        sortOrder:
+          type: integer
+          description: 排序值，不传则按数组下标
+          format: int32
+          example: 0
+      description: 单张图片
+    WorkImageSaveDTO:
+      type: object
+      properties:
+        items:
+          type: array
+          description: 图片列表，顺序即展示顺序；传空数组表示清空
+          items:
+            $ref: "#/components/schemas/Item"
+      description: 作品图集保存
+    ResultListWorkImageVO:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkImageVO"
+        traceId:
+          type: string
+    WorkHotspotSaveDTO:
+      type: object
+      properties:
+        items:
+          type: array
+          description: 热点列表，传空数组表示清空
+          items:
+            $ref: "#/components/schemas/Item"
+      description: 作品热点保存
+    ResultListWorkHotspotVO:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkHotspotVO"
+        traceId:
+          type: string
+    ResultVoid:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          type: object
+        traceId:
+          type: string
     InheritorProfileUpdateDTO:
       required:
       - realName
@@ -1140,18 +1941,6 @@ components:
           $ref: "#/components/schemas/LoginVO"
         traceId:
           type: string
-    ResultVoid:
-      type: object
-      properties:
-        code:
-          type: integer
-          format: int32
-        message:
-          type: string
-        data:
-          type: object
-        traceId:
-          type: string
     LoginDTO:
       required:
       - password
@@ -1171,6 +1960,108 @@ components:
           description: 密码
           example: Admin@123456
       description: 登录入参
+    WorkAuditDTO:
+      required:
+      - auditStatus
+      type: object
+      properties:
+        auditStatus:
+          type: string
+          description: 审核结论，只能是 PASSED 或 REJECTED
+          example: PASSED
+          enum:
+          - PENDING
+          - PASSED
+          - REJECTED
+        reviewComment:
+          maxLength: 500
+          minLength: 0
+          type: string
+          description: 审核意见，驳回时必填
+          example: 封面与作品不符，请更换
+      description: 审核作品
+    LineageSaveDTO:
+      required:
+      - apprenticeId
+      - masterId
+      type: object
+      properties:
+        masterId:
+          type: integer
+          description: 师父的传承人档案 ID
+          format: int64
+          example: 1
+        apprenticeId:
+          type: integer
+          description: 徒弟的传承人档案 ID
+          format: int64
+          example: 2
+        startYear:
+          maximum: 2100
+          minimum: 1900
+          type: integer
+          description: 拜师年份
+          format: int32
+          example: 2012
+        relationNote:
+          maxLength: 500
+          minLength: 0
+          type: string
+          description: 关系备注
+          example: 入室弟子
+      description: 新增师承关系
+    LineageRelationVO:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: 关系 ID
+          format: int64
+          example: 1
+        masterId:
+          type: integer
+          description: 师父档案 ID
+          format: int64
+          example: 1
+        masterName:
+          type: string
+          description: 师父姓名
+          example: 陈守拙
+        apprenticeId:
+          type: integer
+          description: 徒弟档案 ID
+          format: int64
+          example: 2
+        apprenticeName:
+          type: string
+          description: 徒弟姓名
+          example: 沈青禾
+        startYear:
+          type: integer
+          description: 拜师年份
+          format: int32
+          example: 2012
+        relationNote:
+          type: string
+          description: 关系备注
+        createdAt:
+          type: string
+          description: 登记时间
+          format: date-time
+          example: 2026-12-07T17:20:00+08:00
+      description: 师承关系
+    ResultLineageRelationVO:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/LineageRelationVO"
+        traceId:
+          type: string
     InheritorAuditDTO:
       required:
       - auditStatus
@@ -1261,26 +2152,6 @@ components:
           description: 起源年代
           example: 宋代
       description: 保存非遗项目
-    InheritorBriefVO:
-      type: object
-      properties:
-        id:
-          type: integer
-          description: 传承人档案 ID
-          format: int64
-          example: 1
-        realName:
-          type: string
-          description: 真实姓名
-          example: 陈守拙
-        styleSchool:
-          type: string
-          description: 流派
-          example: 苏绣·平针
-        avatar:
-          type: string
-          description: 头像
-      description: 传承人摘要
     MediaVO:
       type: object
       properties:
@@ -1724,13 +2595,13 @@ components:
           description: 新密码，8–20 位且含字母与数字
           example: NewPass@2026
       description: 修改密码
-    PageResultProjectListVO:
+    PageResultWorkListVO:
       type: object
       properties:
         records:
           type: array
           items:
-            $ref: "#/components/schemas/ProjectListVO"
+            $ref: "#/components/schemas/WorkListVO"
         total:
           type: integer
           format: int64
@@ -1740,6 +2611,223 @@ components:
         size:
           type: integer
           format: int32
+    ResultPageResultWorkListVO:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/PageResultWorkListVO"
+        traceId:
+          type: string
+    WorkListVO:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: 作品 ID
+          format: int64
+          example: 1
+        title:
+          type: string
+          description: 标题
+          example: 双面绣·猫
+        cover:
+          type: string
+          description: 封面图
+        summary:
+          type: string
+          description: 一句话简介
+        projectId:
+          type: integer
+          description: 所属项目 ID
+          format: int64
+          example: 1
+        projectName:
+          type: string
+          description: 所属项目名称
+          example: 苏绣
+        inheritorId:
+          type: integer
+          description: 作者档案 ID
+          format: int64
+          example: 1
+        inheritorName:
+          type: string
+          description: 作者姓名
+          example: 陈守拙
+        representative:
+          type: boolean
+          description: 是否代表作
+          example: true
+        auditStatus:
+          type: string
+          description: 审核状态
+          example: PASSED
+          enum:
+          - PENDING
+          - PASSED
+          - REJECTED
+        viewCount:
+          type: integer
+          description: 浏览量
+          format: int32
+          example: 12
+        createdAt:
+          type: string
+          description: 提交时间
+          format: date-time
+          example: 2026-12-07T17:20:00+08:00
+      description: 作品列表项
+    PageResultPublicInheritorVO:
+      type: object
+      properties:
+        records:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicInheritorVO"
+        total:
+          type: integer
+          format: int64
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+    PublicInheritorVO:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: 档案 ID
+          format: int64
+          example: 1
+        realName:
+          type: string
+          description: 真实姓名
+          example: 陈守拙
+        styleSchool:
+          type: string
+          description: 流派
+          example: 苏绣·平针
+        avatar:
+          type: string
+          description: 头像
+        regionCode:
+          type: string
+          description: 地区编码
+          example: "320500"
+        practiceYears:
+          type: integer
+          description: 从艺年限
+          format: int32
+          example: 40
+        fieldCodes:
+          type: array
+          description: 领域标签码
+          example:
+          - EMBROIDERY
+          items:
+            type: string
+            description: 领域标签码
+            example: "[\"EMBROIDERY\"]"
+      description: 前台传承人列表项
+    ResultPageResultPublicInheritorVO:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/PageResultPublicInheritorVO"
+        traceId:
+          type: string
+    LineageGraphVO:
+      type: object
+      properties:
+        centerId:
+          type: integer
+          description: 中心节点档案 ID
+          format: int64
+          example: 1
+        depth:
+          type: integer
+          description: 实际展开层数
+          format: int32
+          example: 2
+        nodes:
+          type: array
+          description: 节点集合
+          items:
+            $ref: "#/components/schemas/LineageNodeVO"
+        links:
+          type: array
+          description: 连线集合，source 为师父、target 为徒弟
+          items:
+            $ref: "#/components/schemas/LineageLinkVO"
+        masters:
+          type: array
+          description: 直接师父（一层）
+          items:
+            $ref: "#/components/schemas/LineageNodeVO"
+        apprentices:
+          type: array
+          description: 直接徒弟（一层）
+          items:
+            $ref: "#/components/schemas/LineageNodeVO"
+      description: 师承星图
+    LineageLinkVO:
+      type: object
+      properties:
+        source:
+          type: integer
+          description: 师父档案 ID
+          format: int64
+          example: 1
+        target:
+          type: integer
+          description: 徒弟档案 ID
+          format: int64
+          example: 2
+        startYear:
+          type: integer
+          description: 拜师年份
+          format: int32
+          example: 2012
+        relationNote:
+          type: string
+          description: 关系备注
+      description: 师承星图连线
+    LineageNodeVO:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: 传承人档案 ID，即 links 的 source/target
+          format: int64
+          example: 1
+        name:
+          type: string
+          description: 真实姓名
+          example: 陈守拙
+        styleSchool:
+          type: string
+          description: 流派
+          example: 苏绣·平针
+        avatar:
+          type: string
+          description: 头像
+        regionCode:
+          type: string
+          description: 地区编码
+          example: "320500"
+      description: 师承星图节点
     ProjectListVO:
       type: object
       properties:
@@ -1803,6 +2891,107 @@ components:
           format: date-time
           example: 2026-12-07T17:10:00+08:00
       description: 非遗项目列表项
+    PublicInheritorDetailVO:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: 档案 ID
+          format: int64
+          example: 1
+        realName:
+          type: string
+          description: 真实姓名
+          example: 陈守拙
+        styleSchool:
+          type: string
+          description: 流派
+          example: 苏绣·平针
+        avatar:
+          type: string
+          description: 头像
+        regionCode:
+          type: string
+          description: 地区编码
+          example: "320500"
+        practiceYears:
+          type: integer
+          description: 从艺年限
+          format: int32
+          example: 40
+        bio:
+          type: string
+          description: 从艺经历
+        honors:
+          type: string
+          description: 荣誉
+        fieldCodes:
+          type: array
+          description: 领域标签码
+          example:
+          - EMBROIDERY
+          items:
+            type: string
+            description: 领域标签码
+            example: "[\"EMBROIDERY\"]"
+        projects:
+          type: array
+          description: 已发布的项目
+          items:
+            $ref: "#/components/schemas/ProjectListVO"
+        works:
+          type: array
+          description: 已通过审核的作品，最多 6 件
+          items:
+            $ref: "#/components/schemas/WorkListVO"
+        workCount:
+          type: integer
+          description: 已通过审核的作品总数
+          format: int64
+          example: 2
+        lineage:
+          $ref: "#/components/schemas/LineageGraphVO"
+      description: 前台传承人详情
+    ResultPublicInheritorDetailVO:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/PublicInheritorDetailVO"
+        traceId:
+          type: string
+    ResultLineageGraphVO:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/LineageGraphVO"
+        traceId:
+          type: string
+    PageResultProjectListVO:
+      type: object
+      properties:
+        records:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProjectListVO"
+        total:
+          type: integer
+          format: int64
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
     ResultPageResultProjectListVO:
       type: object
       properties:
@@ -1872,6 +3061,34 @@ components:
           type: string
         data:
           $ref: "#/components/schemas/MeVO"
+        traceId:
+          type: string
+    PageResultLineageRelationVO:
+      type: object
+      properties:
+        records:
+          type: array
+          items:
+            $ref: "#/components/schemas/LineageRelationVO"
+        total:
+          type: integer
+          format: int64
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+    ResultPageResultLineageRelationVO:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/PageResultLineageRelationVO"
         traceId:
           type: string
     AdminInheritorVO:

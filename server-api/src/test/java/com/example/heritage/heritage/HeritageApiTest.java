@@ -1,19 +1,11 @@
 package com.example.heritage.heritage;
 
-import com.example.heritage.support.IntegrationTestBase;
+import com.example.heritage.support.ApiTestSupport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.web.client.TestRestTemplate;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -26,12 +18,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>关注三件事：草稿不会漏到前台、发布前的必填校验生效、分类删除有守卫。</p>
  */
 @DisplayName("非遗内容：项目与分类")
-class HeritageApiTest extends IntegrationTestBase {
+class HeritageApiTest extends ApiTestSupport {
 
     private static final AtomicInteger SEQ = new AtomicInteger();
-
-    @Autowired
-    private TestRestTemplate restTemplate;
 
     private String adminToken;
 
@@ -45,7 +34,6 @@ class HeritageApiTest extends IntegrationTestBase {
 
     @BeforeEach
     void setUp() {
-        restTemplate.getRestTemplate().setRequestFactory(new JdkClientHttpRequestFactory());
         runId = String.valueOf(System.currentTimeMillis() % 1000000);
         adminToken = (String) dataOf(post("/auth/login", null,
                 Map.of("username", "admin", "password", "Admin@123456"))).get("accessToken");
@@ -215,40 +203,5 @@ class HeritageApiTest extends IntegrationTestBase {
                 .map(category -> ((Number) category.get("id")).longValue())
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("未找到门类：" + name));
-    }
-
-    private ResponseEntity<Map> post(String path, String token, Map<String, ?> body) {
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        if (token != null) {
-            headers.setBearerAuth(token);
-        }
-        return restTemplate.postForEntity(path, new HttpEntity<>(body, headers), Map.class);
-    }
-
-    private ResponseEntity<Map> get(String path, String token) {
-        HttpHeaders headers = new HttpHeaders();
-        if (token != null) {
-            headers.setBearerAuth(token);
-        }
-        return restTemplate.exchange(path, HttpMethod.GET, new HttpEntity<>(headers), Map.class);
-    }
-
-    @SuppressWarnings("unchecked")
-    private Map<String, Object> dataOf(ResponseEntity<Map> response) {
-        Object data = response.getBody() == null ? null : response.getBody().get("data");
-        return data == null ? new HashMap<>() : (Map<String, Object>) data;
-    }
-
-    @SuppressWarnings("unchecked")
-    private List<Map<String, Object>> dataList(ResponseEntity<Map> response) {
-        Object data = response.getBody() == null ? null : response.getBody().get("data");
-        return data == null ? List.of() : (List<Map<String, Object>>) data;
-    }
-
-    @SuppressWarnings("unchecked")
-    private List<Map<String, Object>> recordsOf(ResponseEntity<Map> response) {
-        Object records = dataOf(response).get("records");
-        return records == null ? List.of() : (List<Map<String, Object>>) records;
     }
 }

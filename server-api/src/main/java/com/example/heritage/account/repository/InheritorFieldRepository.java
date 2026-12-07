@@ -21,6 +21,9 @@ public interface InheritorFieldRepository extends JpaRepository<InheritorField, 
 
     List<InheritorField> findByInheritorIdIn(Collection<Long> inheritorIds);
 
+    /** 按领域码反查传承人，用于前台"苏绣/陶瓷"这类标签筛选 */
+    List<InheritorField> findByFieldCode(String fieldCode);
+
     @Modifying
     @Query("delete from InheritorField f where f.inheritorId = :inheritorId")
     int deleteByInheritorId(@Param("inheritorId") Long inheritorId);

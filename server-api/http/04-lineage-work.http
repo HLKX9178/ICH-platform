@@ -1,0 +1,429 @@
+### 师承与作品模块 · 按顺序执行
+### 依赖 00-env.http 的 baseUrl；种子数据已含 3 位传承人、2 条师承、3 件作品（含 1 件待审）
+### 全部使用姓名/标题反查 ID，不写死自增主键，重建数据库后仍可直接跑
+
+@baseUrl = http://localhost:7245
+
+### 1 管理员登录
+# @name loginAdmin4
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "Admin@123456"
+}
+
+> {%
+  client.global.set("adminToken", response.body.data.accessToken);
+%}
+
+### 2 传承人 01 登录（作者本人）
+# @name loginInheritor01
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "inheritor01",
+  "password": "Admin@123456"
+}
+
+> {%
+  client.global.set("inh1Token", response.body.data.accessToken);
+%}
+
+### 3 传承人 02 登录（用于越权验证）
+# @name loginInheritor02
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "inheritor02",
+  "password": "Admin@123456"
+}
+
+> {%
+  client.global.set("inh2Token", response.body.data.accessToken);
+%}
+
+### 4 普通用户登录（用于权限验证）
+# @name loginUser4
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "user01",
+  "password": "Admin@123456"
+}
+
+> {%
+  client.global.set("userToken", response.body.data.accessToken);
+%}
+
+### 5 前台传承人列表 —— 只含已通过审核，并记下三位演示传承人的 ID
+GET {{baseUrl}}/public/inheritors?size=50
+
+> {%
+  const people = response.body.data.records;
+  client.test("传承人列表可用", () => {
+    client.assert(people.length >= 3, "种子数据应有 3 位传承人");
+    people.forEach(p => client.assert(p.fieldCodes.length > 0, "应带领域标签"));
+  });
+  const byName = name => people.find(p => p.realName === name);
+  client.global.set("chenId", byName("陈守拙").id);
+  client.global.set("shenId", byName("沈青禾").id);
+  client.global.set("linId", byName("林砚秋").id);
+%}
+
+### 6 师承星图 —— 中心是陈守拙，两个徒弟、两条连线
+GET {{baseUrl}}/public/inheritors/{{chenId}}/lineage?depth=2
+
+> {%
+  client.test("星图数据正确", () => {
+    const d = response.body.data;
+    client.assert(d.centerId === Number(client.global.get("chenId")), "中心应为陈守拙");
+    client.assert(d.nodes.length === 3, "应有 3 个节点");
+    client.assert(d.links.length === 2, "应有 2 条连线");
+    client.assert(d.masters.length === 0, "陈守拙没有登记师父");
+    client.assert(d.apprentices.length === 2, "应有 2 个徒弟");
+    d.links.forEach(l => client.assert(l.source !== l.target, "不应出现自环"));
+  });
+%}
+
+### 7 传承人详情 —— 含项目、作品与一层师承
+GET {{baseUrl}}/public/inheritors/{{chenId}}
+
+> {%
+  client.test("详情聚合四块内容", () => {
+    const d = response.body.data;
+    client.assert(d.projects.length > 0, "应有关联项目");
+    client.assert(d.works.length > 0, "应有已通过作品");
+    client.assert(d.workCount >= d.works.length, "作品总数不小于返回条数");
+    client.assert(d.lineage.nodes.length >= 2, "应带一层师承");
+  });
+%}
+
+### 8 前台作品列表 —— 只含已通过，代表作排前
+GET {{baseUrl}}/public/works?size=20
+
+> {%
+  const works = response.body.data.records;
+  client.test("前台只看到已通过作品", () => {
+    works.forEach(w => client.assert(w.auditStatus === "PASSED", "状态应均为 PASSED"));
+    client.assert(!works.some(w => w.title === "乱针绣·水巷"), "待审作品不应出现");
+  });
+  const cat = works.find(w => w.title === "双面绣·猫");
+  client.global.set("workId", cat.id);
+%}
+
+### 9 作品详情 —— 图集与热点齐全，浏览量自增
+GET {{baseUrl}}/public/works/{{workId}}
+
+> {%
+  const first = response.body.data.viewCount;
+  client.test("详情带图集与热点", () => {
+    client.assert(response.body.data.images.length === 2, "应有 2 张图");
+    client.assert(response.body.data.hotspots.length === 2, "应有 2 个热点");
+    client.assert(response.body.data.hotspots[0].xPercent > 0, "坐标应为百分比数值");
+    client.assert(response.body.data.reviewedAt !== null, "已通过的作品应有审核时间");
+  });
+  client.global.set("firstView", first);
+%}
+
+### 10 再次请求详情 —— 浏览量 +1
+GET {{baseUrl}}/public/works/{{workId}}
+
+> {%
+  client.test("浏览量自增", () => {
+    client.assert(response.body.data.viewCount === Number(client.global.get("firstView")) + 1,
+      "第二次应比第一次多 1");
+  });
+%}
+
+### 11 后台审核队列 —— 取待审作品 ID（乱针绣·水巷）
+GET {{baseUrl}}/admin/works?auditStatus=PENDING&size=20
+Authorization: Bearer {{adminToken}}
+
+> {%
+  const pending = response.body.data.records;
+  client.test("存在待审作品", () => client.assert(pending.length > 0, "应至少 1 件待审"));
+  client.global.set("pendingWorkId", pending[0].id);
+%}
+
+### 12 待审作品的前台详情 —— 404，不泄漏存在性
+GET {{baseUrl}}/public/works/{{pendingWorkId}}
+
+> {%
+  client.test("待审作品前台不可见", () => {
+    client.assert(response.status === 404, "应返回 404");
+    client.assert(response.body.code === 40401, "code 应为 40401");
+  });
+%}
+
+### 13 新增作品（不挂项目，验证 projectId 可空）
+POST {{baseUrl}}/inheritor/works
+Authorization: Bearer {{inh1Token}}
+Content-Type: application/json
+
+{
+  "title": "联调验证作品{{$timestamp}}",
+  "cover": "/files/demo/verify.jpg",
+  "summary": "测试集创建，跑完会删除",
+  "representative": false
+}
+
+> {%
+  client.test("新作品为待审", () => {
+    client.assert(response.body.code === 0, "创建应成功");
+    client.assert(response.body.data.auditStatus === "PENDING", "初始状态应为 PENDING");
+  });
+  client.global.set("newWorkId", response.body.data.id);
+%}
+
+### 14 图集整组保存
+POST {{baseUrl}}/inheritor/works/{{newWorkId}}/images/save
+Authorization: Bearer {{inh1Token}}
+Content-Type: application/json
+
+{
+  "items": [
+    { "url": "/files/demo/verify-1.jpg", "caption": "第一张" },
+    { "url": "/files/demo/verify-2.jpg", "caption": "第二张" }
+  ]
+}
+
+> {%
+  client.test("图集保存成功", () => {
+    client.assert(response.body.data.length === 2, "应返回 2 条");
+    client.assert(response.body.data[0].sortOrder === 0, "未传 sortOrder 时按下标");
+  });
+%}
+
+### 15 热点坐标越界 —— 400
+POST {{baseUrl}}/inheritor/works/{{newWorkId}}/hotspots/save
+Authorization: Bearer {{inh1Token}}
+Content-Type: application/json
+
+{
+  "items": [ { "xPercent": 120, "yPercent": 30, "title": "越界热点" } ]
+}
+
+> {%
+  client.test("越界被拒", () => {
+    client.assert(response.status === 400, "应返回 400");
+    client.assert(response.body.code === 40001, "code 应为 40001");
+    client.assert(response.body.message.includes("横坐标"), "应指出是哪个坐标");
+  });
+%}
+
+### 16 热点合法保存
+POST {{baseUrl}}/inheritor/works/{{newWorkId}}/hotspots/save
+Authorization: Bearer {{inh1Token}}
+Content-Type: application/json
+
+{
+  "items": [ { "xPercent": 36.75, "yPercent": 52.50, "title": "验证热点", "description": "坐标按百分比保存" } ]
+}
+
+> {%
+  client.test("热点保存成功", () => {
+    client.assert(response.body.data[0].xPercent === 36.75, "应保留两位小数");
+  });
+%}
+
+### 17 驳回但不填意见 —— 400
+POST {{baseUrl}}/admin/works/{{newWorkId}}/audit
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "auditStatus": "REJECTED"
+}
+
+> {%
+  client.test("驳回必须填意见", () => {
+    client.assert(response.status === 400, "应返回 400");
+    client.assert(response.body.message.includes("审核意见"), "应提示填写意见");
+  });
+%}
+
+### 18 审核结论传 PENDING —— 400
+POST {{baseUrl}}/admin/works/{{newWorkId}}/audit
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "auditStatus": "PENDING"
+}
+
+> {%
+  client.test("结论只能是 PASSED/REJECTED", () => {
+    client.assert(response.status === 400, "应返回 400");
+  });
+%}
+
+### 19 审核通过
+POST {{baseUrl}}/admin/works/{{newWorkId}}/audit
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "auditStatus": "PASSED"
+}
+
+> {%
+  client.test("审核通过", () => {
+    client.assert(response.body.data.auditStatus === "PASSED", "状态应为 PASSED");
+    client.assert(response.body.data.reviewedAt !== null, "应记录审核时间");
+  });
+%}
+
+### 20 作者改稿 —— 退回 PENDING 并清空审核意见
+POST {{baseUrl}}/inheritor/works/{{newWorkId}}
+Authorization: Bearer {{inh1Token}}
+Content-Type: application/json
+
+{
+  "title": "联调验证作品（改稿）",
+  "cover": "/files/demo/verify.jpg",
+  "summary": "改稿后应退回待审"
+}
+
+> {%
+  client.test("改稿退回待审", () => {
+    client.assert(response.body.data.auditStatus === "PENDING", "状态应退回 PENDING");
+    client.assert(response.body.data.reviewComment === null, "应清空上一轮意见");
+    client.assert(response.body.data.reviewedAt === null, "应清空审核时间");
+  });
+%}
+
+### 21 他人改稿 —— 403
+POST {{baseUrl}}/inheritor/works/{{newWorkId}}
+Authorization: Bearer {{inh2Token}}
+Content-Type: application/json
+
+{
+  "title": "越权修改",
+  "cover": "/files/demo/x.jpg"
+}
+
+> {%
+  client.test("不能操作他人作品", () => {
+    client.assert(response.status === 403, "应返回 403");
+    client.assert(response.body.code === 40302, "code 应为 40302");
+  });
+%}
+
+### 22 普通用户访问工作台 —— 403
+GET {{baseUrl}}/inheritor/works
+Authorization: Bearer {{userToken}}
+
+> {%
+  client.test("角色不足", () => {
+    client.assert(response.status === 403, "应返回 403");
+    client.assert(response.body.code === 40301, "code 应为 40301");
+  });
+%}
+
+### 23 我的作品列表 —— 含待审与已通过
+GET {{baseUrl}}/inheritor/works?size=20
+Authorization: Bearer {{inh1Token}}
+
+> {%
+  client.test("作者能看到自己的全部状态", () => {
+    const list = response.body.data.records;
+    client.assert(list.some(w => w.auditStatus === "PENDING"), "应含待审作品");
+    client.assert(list.some(w => w.auditStatus === "PASSED"), "应含已通过作品");
+  });
+%}
+
+### 24 我的师承 —— 只含直接关系
+GET {{baseUrl}}/inheritor/lineage
+Authorization: Bearer {{inh1Token}}
+
+> {%
+  client.test("工作台师承", () => {
+    client.assert(response.body.data.apprentices.length === 2, "inheritor01 应有 2 个徒弟");
+  });
+%}
+
+### 25 重复登记师承 —— 409
+POST {{baseUrl}}/admin/lineage
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "masterId": {{chenId}},
+  "apprenticeId": {{shenId}},
+  "startYear": 2012
+}
+
+> {%
+  client.test("重复关系被拒", () => {
+    client.assert(response.status === 409, "应返回 409");
+    client.assert(response.body.code === 40905, "code 应为 40905");
+  });
+%}
+
+### 26 成环登记 —— 409
+POST {{baseUrl}}/admin/lineage
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "masterId": {{linId}},
+  "apprenticeId": {{chenId}}
+}
+
+> {%
+  client.test("成环被拒", () => {
+    client.assert(response.status === 409, "应返回 409");
+    client.assert(response.body.code === 40902, "code 应为 40902");
+  });
+%}
+
+### 27 合法登记（沈青禾 → 林砚秋，同门转师徒）
+POST {{baseUrl}}/admin/lineage
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "masterId": {{shenId}},
+  "apprenticeId": {{linId}},
+  "startYear": 2019,
+  "relationNote": "同门切磋，后结为师徒"
+}
+
+> {%
+  client.test("登记成功", () => {
+    client.assert(response.body.code === 0, "应成功");
+    client.assert(response.body.data.masterName === "沈青禾", "应带师父姓名");
+  });
+  client.global.set("relationId", response.body.data.id);
+%}
+
+### 28 删除该关系（跑完复原，保证可重复执行）
+POST {{baseUrl}}/admin/lineage/{{relationId}}/delete
+Authorization: Bearer {{adminToken}}
+
+> {%
+  client.test("删除成功", () => client.assert(response.body.code === 0, "应成功"));
+%}
+
+### 29 删除本次创建的作品
+POST {{baseUrl}}/inheritor/works/{{newWorkId}}/delete
+Authorization: Bearer {{inh1Token}}
+
+> {%
+  client.test("删除成功", () => client.assert(response.body.code === 0, "应成功"));
+%}
+
+### 30 删除后查详情 —— 404
+GET {{baseUrl}}/inheritor/works/{{newWorkId}}
+Authorization: Bearer {{inh1Token}}
+
+> {%
+  client.test("已删除", () => {
+    client.assert(response.status === 404, "应返回 404");
+  });
+%}
