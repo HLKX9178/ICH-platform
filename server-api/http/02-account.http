@@ -1,0 +1,365 @@
+### 账号与档案模块 · 按顺序执行
+### 依赖 00-env.http 的 baseUrl；用户名带时间戳，重复执行不会撞车
+
+@user = zhang_{{$timestamp}}
+@inh = li_{{$timestamp}}
+
+### 1 注册普通用户 —— 成功返回 role=USER，无 auditStatus
+# @name registerUser
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "username": "{{user}}",
+  "password": "User@123456",
+  "nickname": "张同学"
+}
+
+> {%
+  client.test("注册成功", () => {
+    client.assert(response.body.code === 0, "code 应为 0，实际 " + response.body.code);
+    client.assert(response.body.data.role === "USER", "角色应为 USER");
+  });
+  client.global.set("newUsername", response.body.data.username);
+  client.global.set("newAccountId", response.body.data.accountId);
+%}
+
+### 2 重复注册同名 —— 应 409 / 40905
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "username": "{{user}}",
+  "password": "User@123456"
+}
+
+> {%
+  client.test("重名被拒", () => {
+    client.assert(response.status === 409, "HTTP 应为 409，实际 " + response.status);
+    client.assert(response.body.code === 40905, "code 应为 40905");
+  });
+%}
+
+### 3 弱密码（只有字母） —— 应 400 / 40001
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "username": "weak_{{$timestamp}}",
+  "password": "onlyletters"
+}
+
+> {%
+  client.test("弱密码被拒", () => {
+    client.assert(response.status === 400, "HTTP 应为 400");
+    client.assert(response.body.message.includes("字母和数字"), "提示应说明规则");
+  });
+%}
+
+### 4 传承人入驻申请 —— 返回 auditStatus=PENDING
+# @name registerInheritor
+POST {{baseUrl}}/auth/register/inheritor
+Content-Type: application/json
+
+{
+  "username": "{{inh}}",
+  "password": "Inherit@123456",
+  "realName": "李慕白",
+  "gender": "MALE",
+  "birthDate": "1972-09-08",
+  "regionCode": "330100",
+  "practiceYears": 30,
+  "bio": "少年随师学艺",
+  "fieldCodes": ["EMBROIDERY", "FOLK_ART"]
+}
+
+> {%
+  client.test("入驻申请已提交", () => {
+    client.assert(response.body.code === 0, "code 应为 0");
+    client.assert(response.body.data.role === "INHERITOR", "角色应为 INHERITOR");
+    client.assert(response.body.data.auditStatus === "PENDING", "初始状态应为 PENDING");
+  });
+  client.global.set("inhUsername", response.body.data.username);
+%}
+
+### 5 普通用户登录 —— 后续 /account/** 用
+# @name loginUser
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "{{user}}",
+  "password": "User@123456"
+}
+
+> {%
+  client.global.set("userToken", response.body.data.accessToken);
+%}
+
+### 6 传承人登录 —— 后续 /inheritor/** 用
+# @name loginInheritor
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "{{inh}}",
+  "password": "Inherit@123456"
+}
+
+> {%
+  client.global.set("inhToken", response.body.data.accessToken);
+%}
+
+### 7 管理员登录 —— 后台接口用
+# @name loginAdmin2
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "Admin@123456"
+}
+
+> {%
+  client.global.set("adminToken", response.body.data.accessToken);
+%}
+
+### 8 查看个人资料 —— 注册后只有昵称
+GET {{baseUrl}}/account/profile
+Authorization: Bearer {{userToken}}
+
+> {%
+  client.test("能读到资料", () => {
+    client.assert(response.body.code === 0, "code 应为 0");
+    client.assert(response.body.data.nickname === "张同学", "昵称应为 张同学");
+  });
+%}
+
+### 9 更新个人资料
+POST {{baseUrl}}/account/profile
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "nickname": "张老师",
+  "phone": "13800138000",
+  "email": "zhang@example.com",
+  "gender": "MALE",
+  "regionCode": "330100"
+}
+
+> {%
+  client.test("资料已更新", () => {
+    client.assert(response.body.data.nickname === "张老师", "昵称应已变更");
+    client.assert(response.body.data.phone === "13800138000", "手机号应已保存");
+  });
+%}
+
+### 10 手机号格式错 —— 应 400 / 40001
+POST {{baseUrl}}/account/profile
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "phone": "12345"
+}
+
+> {%
+  client.test("手机号校验生效", () => {
+    client.assert(response.status === 400, "HTTP 应为 400");
+    client.assert(response.body.message.includes("手机号"), "提示应指向手机号");
+  });
+%}
+
+### 11 传承人查看自己的档案
+GET {{baseUrl}}/inheritor/profile
+Authorization: Bearer {{inhToken}}
+
+> {%
+  client.test("档案可读且为待审核", () => {
+    client.assert(response.body.code === 0, "code 应为 0");
+    client.assert(response.body.data.realName === "李慕白", "姓名应为 李慕白");
+    client.assert(response.body.data.auditStatus === "PENDING", "应待审核");
+    client.assert(response.body.data.fieldCodes.length === 2, "应有 2 个领域标签");
+  });
+%}
+
+### 12 普通用户访问传承人接口 —— 应 403 / 40301
+GET {{baseUrl}}/inheritor/profile
+Authorization: Bearer {{userToken}}
+
+> {%
+  client.test("角色不匹配被拒", () => {
+    client.assert(response.status === 403, "HTTP 应为 403");
+    client.assert(response.body.code === 40301, "code 应为 40301");
+  });
+%}
+
+### 13 改密（旧密码错） —— 应 401 / 40104
+POST {{baseUrl}}/account/password
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "oldPassword": "wrong-password",
+  "newPassword": "User@654321"
+}
+
+> {%
+  client.test("旧密码校验生效", () => {
+    client.assert(response.status === 401, "HTTP 应为 401");
+    client.assert(response.body.code === 40104, "code 应为 40104");
+  });
+%}
+
+### 14 改密（正确）
+POST {{baseUrl}}/account/password
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "oldPassword": "User@123456",
+  "newPassword": "User@654321"
+}
+
+> {%
+  client.test("改密成功", () => {
+    client.assert(response.body.code === 0, "code 应为 0");
+  });
+%}
+
+### 15 改密后旧密码登录 —— 应 401 / 40104
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "{{user}}",
+  "password": "User@123456"
+}
+
+> {%
+  client.test("旧密码已失效", () => {
+    client.assert(response.status === 401, "HTTP 应为 401");
+  });
+%}
+
+### 16 改密后新密码登录 —— 应 200
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "{{user}}",
+  "password": "User@654321"
+}
+
+> {%
+  client.test("新密码可用", () => {
+    client.assert(response.body.code === 0, "code 应为 0");
+  });
+%}
+
+### 17 管理员账号列表
+GET {{baseUrl}}/admin/accounts?page=1&size=5
+Authorization: Bearer {{adminToken}}
+
+> {%
+  client.test("分页结构正确", () => {
+    client.assert(response.body.code === 0, "code 应为 0");
+    client.assert(response.body.data.records.length <= 5, "每页不应超过 size");
+    client.assert(typeof response.body.data.total === "number", "应有 total");
+    client.assert(response.body.data.page === 1, "page 应为 1");
+  });
+%}
+
+### 18 关键字 + 角色筛选
+GET {{baseUrl}}/admin/accounts?keyword=li&role=INHERITOR
+Authorization: Bearer {{adminToken}}
+
+> {%
+  client.test("筛选生效", () => {
+    client.assert(response.body.code === 0, "code 应为 0");
+    response.body.data.records.forEach(r => {
+      client.assert(r.role === "INHERITOR", "结果应只有传承人");
+    });
+  });
+%}
+
+### 19 size 超上限 —— 应静默截断为 100
+GET {{baseUrl}}/admin/accounts?size=500
+Authorization: Bearer {{adminToken}}
+
+> {%
+  client.test("size 被截断", () => {
+    client.assert(response.body.data.size === 100, "size 应为 100，实际 " + response.body.data.size);
+  });
+%}
+
+### 20 管理员禁用该用户
+POST {{baseUrl}}/admin/accounts/{{newAccountId}}/status
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "status": "DISABLED"
+}
+
+> {%
+  client.test("禁用成功", () => {
+    client.assert(response.body.code === 0, "code 应为 0");
+  });
+%}
+
+### 21 被禁用后登录 —— 应 401 / 40103
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "{{user}}",
+  "password": "User@654321"
+}
+
+> {%
+  client.test("禁用账号无法登录", () => {
+    client.assert(response.status === 401, "HTTP 应为 401");
+    client.assert(response.body.code === 40103, "code 应为 40103");
+  });
+%}
+
+### 22 管理员重置该用户密码
+POST {{baseUrl}}/admin/accounts/{{newAccountId}}/password/reset
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "newPassword": "Reset@2026"
+}
+
+> {%
+  client.test("重置成功", () => {
+    client.assert(response.body.code === 0, "code 应为 0");
+  });
+%}
+
+### 23 管理员禁用自己 —— 应 409 / 40901
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{adminToken}}
+
+> {%
+  client.global.set("adminAccountId", response.body.data.id);
+%}
+
+###
+POST {{baseUrl}}/admin/accounts/{{adminAccountId}}/status
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "status": "DISABLED"
+}
+
+> {%
+  client.test("不能禁用自己", () => {
+    client.assert(response.status === 409, "HTTP 应为 409");
+    client.assert(response.body.code === 40901, "code 应为 40901");
+  });
+%}

@@ -66,6 +66,17 @@ public class AccountTokenService {
     }
 
     /**
+     * 吊销该账号全部令牌，与调用方共用事务。
+     *
+     * <p>用于"改密码""禁用账号"这类需要与主操作一起提交的场景；
+     * 重放检测请用 {@link #revokeAllInNewTransaction}，那里外层会抛异常回滚。</p>
+     */
+    @Transactional
+    public int revokeAll(Long accountId) {
+        return accountTokenRepository.revokeAllByAccountId(accountId, Instant.now());
+    }
+
+    /**
      * 检出重放时的处置：吊销该账号全部令牌。
      *
      * <p>用 {@code REQUIRES_NEW} 是必须的——调用方紧接着会抛异常回滚事务，
