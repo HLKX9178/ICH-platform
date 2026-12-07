@@ -340,7 +340,7 @@ Authorization: Bearer {{accessToken}}
     {
       "id": 1,
       "receiverName": "演示用户",
-      "phone": "138****0000",
+      "phone": "13800000000",
       "regionCode": "330100",
       "regionText": "浙江省 杭州市 西湖区",
       "detail": "文三路 100 号 3 幢 501",
@@ -351,7 +351,8 @@ Authorization: Bearer {{accessToken}}
 }
 ```
 
-> `phone` 已脱敏。需要原文的场景（如打印面单）没有开放接口，本期不做。
+> `phone` 返回原值，**不做脱敏**：卖家要靠它联系买家、打印面单，脱敏会让交易链路断掉。
+> 演示数据里的号码是 `13800000000` 这类假号码，不要当成真实用户信息处理。
 
 新增地址 `POST /user/addresses`：
 
@@ -368,7 +369,7 @@ Authorization: Bearer {{accessToken}}
 }
 ```
 
-> 注意：**新增返回的 `phone` 是明文**（刚提交的值回显），列表返回的是脱敏值。前端不要假设两者一致。
+> 新增返回的 `phone` 就是提交的值，列表也是原值——两处一致，无需区分。
 
 ### 3.7 创建订单（核心）
 
@@ -393,7 +394,7 @@ Content-Type: application/json
     "itemCount": 2,
     "inheritor": { "id": 1, "realName": "陈守拙", "styleSchool": "苏绣·平针" },
     "receiverName": "演示用户",
-    "receiverPhone": "138****0000",
+    "receiverPhone": "13800000000",
     "regionText": "浙江省 杭州市 西湖区",
     "receiverAddress": "文三路 100 号 3 幢 501",
     "remark": "请用礼盒包装",
@@ -501,7 +502,7 @@ Content-Type: application/json
     "status": "SHIPPED", "statusLabel": "已发货",
     "totalAmount": 268.00, "itemCount": 1,
     "inheritor": { "id": 1, "realName": "陈守拙", "styleSchool": "苏绣·平针" },
-    "receiverName": "演示用户", "receiverPhone": "138****0000",
+    "receiverName": "演示用户", "receiverPhone": "13800000000",
     "regionText": "浙江省 杭州市 西湖区",
     "receiverAddress": "文三路 100 号 3 幢 501",
     "items": [
@@ -667,7 +668,7 @@ PENDING_PAYMENT ────┤
 
 - 后端已格式化、前端直接显示：`categoryLabel` `statusLabel` `createdAt`/`paidAt`/`shippedAt`/`completedAt`（已带 `+08:00`）`receiverAddress`
 - `price` / `totalAmount` / `subtotal` 是 JSON number，展示时统一 `toFixed(2)`，**不要用它做累加后再回传**
-- `phone` 在列表/详情里是脱敏值（`138****0000`），新增/修改接口的回显是明文——若表单要"原样回填"，用修改接口的返回，不要用列表值
+- `phone` 全链路返回原值，可直接用于展单与联系；展示时是否打码由前端按场景决定（如个人中心打码、面单不打码）
 - `expireAt` 用于倒计时：用服务端时间与本地时间差做偏移，避免用户改系统时间把倒计时改乱
 
 ### 交互分支

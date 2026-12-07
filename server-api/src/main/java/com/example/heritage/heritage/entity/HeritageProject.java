@@ -2,7 +2,7 @@ package com.example.heritage.heritage.entity;
 
 import com.example.heritage.common.entity.BaseEntity;
 import com.example.heritage.heritage.enums.ProjectLevel;
-import com.example.heritage.heritage.enums.PublishStatus;
+import com.example.heritage.common.enums.PublishStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

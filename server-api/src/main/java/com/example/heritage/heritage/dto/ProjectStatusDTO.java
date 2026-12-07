@@ -1,6 +1,6 @@
 package com.example.heritage.heritage.dto;
 
-import com.example.heritage.heritage.enums.PublishStatus;
+import com.example.heritage.common.enums.PublishStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 

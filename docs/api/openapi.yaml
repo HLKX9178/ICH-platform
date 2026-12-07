@@ -11,11 +11,32 @@ info:
     name: ICH Platform
   version: v0.1
 servers:
-- url: http://localhost:59477
+- url: http://localhost:62112
   description: Generated server url
 security:
 - bearerAuth: []
 paths:
+  /user/signups/{id}/cancel:
+    post:
+      tags:
+      - 我的报名
+      summary: 取消报名
+      description: 已签到的报名不能取消；取消后名额自动释放
+      operationId: cancel
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultSignupVO"
   /user/orders:
     get:
       tags:
@@ -123,7 +144,7 @@ paths:
       - 我的订单
       summary: 取消订单
       description: 仅待支付可取消；取消后库存回补
-      operationId: cancel
+      operationId: cancel_1
       parameters:
       - name: id
         in: path
@@ -319,6 +340,32 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ResultAddressVO"
+  /user/activities/{id}/signup:
+    post:
+      tags:
+      - 我的报名
+      summary: 报名活动
+      description: 报名窗口内、名额未满、未重复报名
+      operationId: signup
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignupDTO"
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultSignupVO"
   /inheritor/works:
     get:
       tags:
@@ -504,6 +551,27 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ResultVoid"
+  /inheritor/signups/{id}/checkin:
+    post:
+      tags:
+      - 我的活动
+      summary: 现场签到
+      description: 活动开始前 60 分钟开放，结束后 24 小时内可补签
+      operationId: checkIn
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultSignupVO"
   /inheritor/profile:
     get:
       tags:
@@ -742,6 +810,130 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ResultOrderDetailVO"
+  /inheritor/activities:
+    get:
+      tags:
+      - 我的活动
+      summary: 我的活动分页
+      description: 含待审/驳回；可按审核状态筛选
+      operationId: page_7
+      parameters:
+      - name: auditStatus
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - PENDING
+          - PASSED
+          - REJECTED
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 10
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultPageResultActivityListVO"
+    post:
+      tags:
+      - 我的活动
+      summary: 发布活动
+      description: 档案通过审核后才能发布；初始状态待审核
+      operationId: create_4
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ActivitySaveDTO"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultActivityDetailVO"
+  /inheritor/activities/{id}:
+    get:
+      tags:
+      - 我的活动
+      summary: 我的活动详情
+      operationId: detail_7
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultActivityDetailVO"
+    post:
+      tags:
+      - 我的活动
+      summary: 修改活动
+      description: 已通过的活动修改后退回待审核
+      operationId: update_5
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ActivitySaveDTO"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultActivityDetailVO"
+  /inheritor/activities/{id}/delete:
+    post:
+      tags:
+      - 我的活动
+      summary: 删除活动
+      description: 已有人报名时不允许删除
+      operationId: delete_3
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultVoid"
   /auth/register:
     post:
       tags:
@@ -902,7 +1094,7 @@ paths:
       - 师承管理
       summary: 师承关系分页
       description: 可按师父或徒弟的档案 ID 筛选
-      operationId: page_10
+      operationId: page_11
       parameters:
       - name: masterId
         in: query
@@ -942,7 +1134,7 @@ paths:
       - 师承管理
       summary: 登记师承关系
       description: 双方都必须是已通过审核的传承人；成环会被拒绝并返回 40902
-      operationId: create_4
+      operationId: create_5
       requestBody:
         content:
           application/json:
@@ -962,7 +1154,7 @@ paths:
       - 师承管理
       summary: 删除师承关系
       description: 只删关系，不影响双方的档案
-      operationId: delete_3
+      operationId: delete_4
       parameters:
       - name: id
         in: path
@@ -1010,7 +1202,7 @@ paths:
       - 项目管理
       summary: 项目分页列表
       description: 含草稿与已下架；支持门类、级别、状态、关键字筛选
-      operationId: page_12
+      operationId: page_13
       parameters:
       - name: categoryId
         in: query
@@ -1068,7 +1260,7 @@ paths:
       - 项目管理
       summary: 新增项目
       description: 初始状态为 DRAFT，需单独调用发布接口
-      operationId: create_5
+      operationId: create_6
       requestBody:
         content:
           application/json:
@@ -1087,7 +1279,7 @@ paths:
       tags:
       - 项目管理
       summary: 项目详情（编辑用）
-      operationId: detail_10
+      operationId: detail_11
       parameters:
       - name: id
         in: path
@@ -1106,7 +1298,7 @@ paths:
       tags:
       - 项目管理
       summary: 修改项目
-      operationId: update_5
+      operationId: update_6
       parameters:
       - name: id
         in: path
@@ -1214,7 +1406,7 @@ paths:
       - 项目管理
       summary: 删除项目
       description: 媒体与关联关系由数据库级联清理
-      operationId: delete_4
+      operationId: delete_5
       parameters:
       - name: id
         in: path
@@ -1247,7 +1439,7 @@ paths:
       tags:
       - 门类管理
       summary: 新增门类
-      operationId: create_6
+      operationId: create_7
       requestBody:
         content:
           application/json:
@@ -1266,7 +1458,7 @@ paths:
       tags:
       - 门类管理
       summary: 修改门类
-      operationId: update_6
+      operationId: update_7
       parameters:
       - name: id
         in: path
@@ -1320,7 +1512,7 @@ paths:
       - 门类管理
       summary: 删除门类
       description: 门类下还有项目时拒绝删除
-      operationId: delete_5
+      operationId: delete_6
       parameters:
       - name: id
         in: path
@@ -1335,13 +1527,194 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ResultVoid"
+  /admin/articles:
+    get:
+      tags:
+      - 资讯管理
+      summary: 资讯分页列表
+      description: 含草稿与已下架；支持状态与标题关键字筛选
+      operationId: page_14
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - DRAFT
+          - PUBLISHED
+          - OFFLINE
+      - name: keyword
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 10
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultPageResultArticleListVO"
+    post:
+      tags:
+      - 资讯管理
+      summary: 新增资讯
+      description: 初始为草稿，不进入前台
+      operationId: create_8
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ArticleSaveDTO"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultArticleDetailVO"
+  /admin/articles/{id}:
+    get:
+      tags:
+      - 资讯管理
+      summary: 资讯详情（编辑用）
+      operationId: detail_12
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultArticleDetailVO"
+    post:
+      tags:
+      - 资讯管理
+      summary: 修改资讯
+      operationId: update_8
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ArticleSaveDTO"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultArticleDetailVO"
+  /admin/articles/{id}/status:
+    post:
+      tags:
+      - 资讯管理
+      summary: 发布 / 下架
+      description: 发布前必须有正文
+      operationId: changeStatus_2
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ArticleStatusDTO"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultVoid"
+  /admin/articles/{id}/delete:
+    post:
+      tags:
+      - 资讯管理
+      summary: 删除资讯
+      operationId: delete_7
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultVoid"
+  /admin/activities/{id}/audit:
+    post:
+      tags:
+      - 活动审核
+      summary: 审核活动
+      description: 通过或驳回；驳回必须填写意见
+      operationId: audit_3
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ActivityAuditDTO"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultActivityDetailVO"
   /admin/accounts/{id}/status:
     post:
       tags:
       - 账号管理
       summary: 启用 / 禁用账号
       description: 禁用后立即吊销其全部刷新令牌；不能禁用自己
-      operationId: changeStatus_2
+      operationId: changeStatus_3
       parameters:
       - name: id
         in: path
@@ -1441,6 +1814,44 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ResultVoid"
+  /user/signups:
+    get:
+      tags:
+      - 我的报名
+      summary: 我的报名分页
+      description: 可按状态筛选；已取消的记录保留可查
+      operationId: mySignups
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - SIGNED_UP
+          - CANCELLED
+          - CHECKED_IN
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 10
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultPageResultSignupVO"
   /user/orders/{id}:
     get:
       tags:
@@ -1780,6 +2191,143 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ResultListCategoryVO"
+  /public/articles:
+    get:
+      tags:
+      - 资讯与活动（公开）
+      summary: 资讯分页列表
+      description: 只含已发布；置顶优先，其次按排序值与发布时间
+      operationId: articles
+      parameters:
+      - name: keyword
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: projectId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 10
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultPageResultArticleListVO"
+  /public/articles/{id}:
+    get:
+      tags:
+      - 资讯与活动（公开）
+      summary: 资讯详情
+      description: 浏览量自增；草稿与下架返回 404
+      operationId: article
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultArticleDetailVO"
+  /public/activities:
+    get:
+      tags:
+      - 资讯与活动（公开）
+      summary: 活动分页列表
+      description: 只含审核通过；state 可按即将开始/进行中/已结束筛选，按开始时间升序
+      operationId: activities
+      parameters:
+      - name: keyword
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: projectId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: inheritorId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - UPCOMING
+          - ONGOING
+          - ENDED
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 10
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultPageResultActivityListVO"
+  /public/activities/{id}:
+    get:
+      tags:
+      - 资讯与活动（公开）
+      summary: 活动详情
+      description: 登录时附带 mySignup，未登录为 null
+      operationId: activity
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultActivityDetailVO"
   /inheritor/orders:
     get:
       tags:
@@ -1855,6 +2403,50 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ResultLineageGraphVO"
+  /inheritor/activities/{id}/signups:
+    get:
+      tags:
+      - 我的活动
+      summary: 报名名单
+      description: 默认含全部状态；可按状态筛选，按报名顺序升序
+      operationId: signups
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - SIGNED_UP
+          - CANCELLED
+          - CHECKED_IN
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultPageResultSignupVO"
   /auth/me:
     get:
       tags:
@@ -1875,7 +2467,7 @@ paths:
       - 作品审核
       summary: 作品审核队列
       description: 可按状态与标题关键字筛选；不传状态即全部
-      operationId: page_7
+      operationId: page_8
       parameters:
       - name: auditStatus
         in: query
@@ -1918,7 +2510,7 @@ paths:
       - 作品审核
       summary: 作品详情（审核用）
       description: 含图集与热点，便于判断图文是否相符
-      operationId: detail_7
+      operationId: detail_8
       parameters:
       - name: id
         in: path
@@ -1939,7 +2531,7 @@ paths:
       - 商品审核
       summary: 商品审核队列
       description: 可按状态与名称关键字筛选；不传状态即全部
-      operationId: page_8
+      operationId: page_9
       parameters:
       - name: auditStatus
         in: query
@@ -1982,7 +2574,7 @@ paths:
       - 商品审核
       summary: 商品详情（审核用）
       description: 含图集、工艺、寓意，便于判断与描述是否相符
-      operationId: detail_8
+      operationId: detail_9
       parameters:
       - name: id
         in: path
@@ -2003,7 +2595,7 @@ paths:
       - 订单管理
       summary: 订单分页
       description: 可按状态筛选，按订单号模糊搜索
-      operationId: page_9
+      operationId: page_10
       parameters:
       - name: status
         in: query
@@ -2047,7 +2639,7 @@ paths:
       tags:
       - 订单管理
       summary: 订单详情
-      operationId: detail_9
+      operationId: detail_10
       parameters:
       - name: id
         in: path
@@ -2068,7 +2660,7 @@ paths:
       - 传承人审核
       summary: 传承人档案分页列表
       description: 默认按提交时间正序，待审核的排在前面便于处理
-      operationId: page_11
+      operationId: page_12
       parameters:
       - name: auditStatus
         in: query
@@ -2105,13 +2697,77 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ResultPageResultAdminInheritorVO"
+  /admin/activities:
+    get:
+      tags:
+      - 活动审核
+      summary: 活动审核队列
+      description: 可按状态与标题关键字筛选；不传状态即全部
+      operationId: page_15
+      parameters:
+      - name: auditStatus
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - PENDING
+          - PASSED
+          - REJECTED
+      - name: keyword
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 10
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultPageResultActivityListVO"
+  /admin/activities/{id}:
+    get:
+      tags:
+      - 活动审核
+      summary: 活动详情（审核用）
+      description: 含时间窗、名额、场地与地址，便于判断信息是否完整
+      operationId: detail_13
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultActivityDetailVO"
   /admin/accounts:
     get:
       tags:
       - 账号管理
       summary: 账号分页列表
       description: 支持用户名模糊搜索、角色与状态筛选，按创建时间倒序
-      operationId: page_13
+      operationId: page_16
       parameters:
       - name: keyword
         in: query
@@ -2158,6 +2814,81 @@ paths:
                 $ref: "#/components/schemas/ResultPageResultAccountListVO"
 components:
   schemas:
+    ResultSignupVO:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/SignupVO"
+        traceId:
+          type: string
+    SignupVO:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: 报名 ID
+          format: int64
+          example: 1
+        activityId:
+          type: integer
+          description: 活动 ID
+          format: int64
+          example: 1
+        activityTitle:
+          type: string
+          description: 活动标题
+          example: 苏绣双面绣体验课 · 平江路
+        activityStartTime:
+          type: string
+          description: 活动开始时间
+          format: date-time
+        signupNo:
+          type: string
+          description: 报名号，现场核验用
+          example: SU20261207000001
+        status:
+          type: string
+          description: 状态
+          example: SIGNED_UP
+          enum:
+          - SIGNED_UP
+          - CANCELLED
+          - CHECKED_IN
+        statusLabel:
+          type: string
+          description: 状态中文
+          example: 已报名
+        accountId:
+          type: integer
+          description: 报名人账号 ID
+          format: int64
+          example: 3
+        accountName:
+          type: string
+          description: 报名人显示名（昵称 > 用户名）
+          example: 演示用户
+        phone:
+          type: string
+          description: 联系电话；仅名单场景有值
+          example: "13800000000"
+        remark:
+          type: string
+          description: 备注
+        checkedInAt:
+          type: string
+          description: 签到时间；未签到为 null
+          format: date-time
+        createdAt:
+          type: string
+          description: 报名时间
+          format: date-time
+          example: 2026-12-07T18:00:00+08:00
+      description: 报名记录
     OrderCreateDTO:
       required:
       - addressId
@@ -2560,6 +3291,16 @@ components:
           $ref: "#/components/schemas/AddressVO"
         traceId:
           type: string
+    SignupDTO:
+      type: object
+      properties:
+        remark:
+          maxLength: 200
+          minLength: 0
+          type: string
+          description: 备注，如饮食禁忌、随行人数
+          example: 希望安排靠窗位置
+      description: 报名活动
     WorkSaveDTO:
       required:
       - title
@@ -3220,6 +3961,248 @@ components:
           description: 运单号，可不填
           example: SF1234567890
       description: 订单发货
+    ActivitySaveDTO:
+      required:
+      - capacity
+      - endTime
+      - signupEnd
+      - signupStart
+      - startTime
+      - title
+      type: object
+      properties:
+        projectId:
+          type: integer
+          description: 关联非遗项目 ID，可为空
+          format: int64
+        title:
+          maxLength: 150
+          minLength: 0
+          type: string
+          description: 活动标题
+          example: 苏绣双面绣体验课 · 平江路
+        cover:
+          maxLength: 255
+          minLength: 0
+          type: string
+          description: 封面图地址
+        summary:
+          maxLength: 500
+          minLength: 0
+          type: string
+          description: 一句话简介
+        content:
+          maxLength: 20000
+          minLength: 0
+          type: string
+          description: 富文本详情
+        locationName:
+          maxLength: 150
+          minLength: 0
+          type: string
+          description: 场地名称
+          example: 平江路非遗工坊
+        address:
+          maxLength: 255
+          minLength: 0
+          type: string
+          description: 详细地址
+        lng:
+          maximum: 180
+          exclusiveMaximum: false
+          minimum: -180
+          exclusiveMinimum: false
+          type: number
+          description: 经度（GCJ-02）
+          example: 120.632
+        lat:
+          maximum: 90
+          exclusiveMaximum: false
+          minimum: -90
+          exclusiveMinimum: false
+          type: number
+          description: 纬度（GCJ-02）
+          example: 31.317
+        startTime:
+          type: string
+          description: 活动开始时间
+          format: date-time
+          example: 2026-12-17T09:00:00+08:00
+        endTime:
+          type: string
+          description: 活动结束时间
+          format: date-time
+          example: 2026-12-17T12:00:00+08:00
+        signupStart:
+          type: string
+          description: 报名开始时间
+          format: date-time
+          example: 2026-12-06T00:00:00+08:00
+        signupEnd:
+          type: string
+          description: 报名截止时间
+          format: date-time
+          example: 2026-12-14T00:00:00+08:00
+        capacity:
+          minimum: 1
+          type: integer
+          description: 名额上限
+          format: int32
+          example: 20
+        fee:
+          minimum: 0
+          exclusiveMinimum: false
+          type: number
+          description: 费用（元），0 表示免费
+          example: 128.0
+        contact:
+          maxLength: 50
+          minLength: 0
+          type: string
+          description: 咨询电话
+          example: 0512-88886666
+      description: 活动保存
+    ActivityDetailVO:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: 活动 ID
+          format: int64
+          example: 1
+        title:
+          type: string
+          description: 标题
+        cover:
+          type: string
+          description: 封面图
+        summary:
+          type: string
+          description: 简介
+        content:
+          type: string
+          description: 富文本详情
+        inheritorId:
+          type: integer
+          description: 主办传承人档案 ID
+          format: int64
+          example: 1
+        inheritorName:
+          type: string
+          description: 主办传承人姓名
+          example: 陈守拙
+        projectId:
+          type: integer
+          description: 关联项目 ID
+          format: int64
+        projectName:
+          type: string
+          description: 关联项目名称
+        locationName:
+          type: string
+          description: 场地名称
+        address:
+          type: string
+          description: 详细地址
+        lng:
+          type: number
+          description: 经度（GCJ-02）
+          example: 120.632
+        lat:
+          type: number
+          description: 纬度（GCJ-02）
+          example: 31.317
+        startTime:
+          type: string
+          description: 开始时间
+          format: date-time
+          example: 2026-12-17T09:00:00+08:00
+        endTime:
+          type: string
+          description: 结束时间
+          format: date-time
+          example: 2026-12-17T12:00:00+08:00
+        signupStart:
+          type: string
+          description: 报名开始时间
+          format: date-time
+        signupEnd:
+          type: string
+          description: 报名截止时间
+          format: date-time
+        capacity:
+          type: integer
+          description: 名额上限
+          format: int32
+          example: 20
+        signupCount:
+          type: integer
+          description: 已报名人数
+          format: int32
+          example: 1
+        remaining:
+          type: integer
+          description: 剩余名额
+          format: int32
+          example: 19
+        fee:
+          type: number
+          description: 费用（元）
+          example: 128.0
+        contact:
+          type: string
+          description: 咨询电话
+        auditStatus:
+          type: string
+          description: 审核状态
+          example: PASSED
+          enum:
+          - PENDING
+          - PASSED
+          - REJECTED
+        reviewComment:
+          type: string
+          description: 审核意见
+        reviewedAt:
+          type: string
+          description: 审核时间
+          format: date-time
+        state:
+          type: string
+          description: 所处阶段
+          example: UPCOMING
+          enum:
+          - UPCOMING
+          - ONGOING
+          - ENDED
+        stateLabel:
+          type: string
+          description: 阶段中文
+          example: 即将开始
+        signupOpen:
+          type: boolean
+          description: 当前是否可报名
+          example: true
+        mySignup:
+          $ref: "#/components/schemas/SignupVO"
+        createdAt:
+          type: string
+          description: 发布时间
+          format: date-time
+          example: 2026-12-07T10:00:00+08:00
+      description: 活动详情
+    ResultActivityDetailVO:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/ActivityDetailVO"
+        traceId:
+          type: string
     RegisterDTO:
       required:
       - password
@@ -3943,6 +4926,176 @@ components:
           - ENABLED
           - DISABLED
       description: 变更门类状态
+    ArticleSaveDTO:
+      required:
+      - title
+      type: object
+      properties:
+        title:
+          maxLength: 150
+          minLength: 0
+          type: string
+          description: 标题
+          example: 苏绣入选国家级非遗代表性项目名录
+        cover:
+          maxLength: 255
+          minLength: 0
+          type: string
+          description: 封面图地址
+        summary:
+          maxLength: 500
+          minLength: 0
+          type: string
+          description: 摘要，列表卡片显示
+        content:
+          maxLength: 50000
+          minLength: 0
+          type: string
+          description: 富文本正文
+        videoUrl:
+          maxLength: 255
+          minLength: 0
+          type: string
+          description: 视频地址，可为空
+        author:
+          maxLength: 50
+          minLength: 0
+          type: string
+          description: 作者署名
+        source:
+          maxLength: 100
+          minLength: 0
+          type: string
+          description: 来源
+        projectId:
+          type: integer
+          description: 关联非遗项目 ID，可为空
+          format: int64
+        top:
+          type: boolean
+          description: 是否置顶
+          example: false
+        sortOrder:
+          type: integer
+          description: 排序值，越小越靠前
+          format: int32
+          example: 0
+      description: 资讯保存
+    ArticleDetailVO:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: 资讯 ID
+          format: int64
+          example: 1
+        title:
+          type: string
+          description: 标题
+        cover:
+          type: string
+          description: 封面图
+        summary:
+          type: string
+          description: 摘要
+        content:
+          type: string
+          description: 富文本正文
+        videoUrl:
+          type: string
+          description: 视频地址
+        author:
+          type: string
+          description: 作者
+        source:
+          type: string
+          description: 来源
+        projectId:
+          type: integer
+          description: 关联项目 ID
+          format: int64
+        projectName:
+          type: string
+          description: 关联项目名称
+        publishStatus:
+          type: string
+          description: 发布状态
+          example: PUBLISHED
+          enum:
+          - DRAFT
+          - PUBLISHED
+          - OFFLINE
+        top:
+          type: boolean
+          description: 是否置顶
+          example: true
+        sortOrder:
+          type: integer
+          description: 排序值
+          format: int32
+          example: 0
+        viewCount:
+          type: integer
+          description: 浏览量
+          format: int32
+          example: 36
+        createdAt:
+          type: string
+          description: 发布时间
+          format: date-time
+          example: 2026-12-07T10:00:00+08:00
+        updatedAt:
+          type: string
+          description: 最后修改时间
+          format: date-time
+          example: 2026-12-07T10:00:00+08:00
+      description: 资讯详情
+    ResultArticleDetailVO:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/ArticleDetailVO"
+        traceId:
+          type: string
+    ArticleStatusDTO:
+      required:
+      - publishStatus
+      type: object
+      properties:
+        publishStatus:
+          type: string
+          description: 目标状态；PUBLISHED 才会出现在前台
+          example: PUBLISHED
+          enum:
+          - DRAFT
+          - PUBLISHED
+          - OFFLINE
+      description: 变更资讯发布状态
+    ActivityAuditDTO:
+      required:
+      - auditStatus
+      type: object
+      properties:
+        auditStatus:
+          type: string
+          description: 审核结论，只能是 PASSED 或 REJECTED
+          example: PASSED
+          enum:
+          - PENDING
+          - PASSED
+          - REJECTED
+        reviewComment:
+          maxLength: 500
+          minLength: 0
+          type: string
+          description: 审核意见，驳回时必填
+          example: 场地信息不完整，请补充门牌号
+      description: 审核活动
     AccountStatusDTO:
       required:
       - status
@@ -4069,6 +5222,34 @@ components:
           description: 新密码，8–20 位且含字母与数字
           example: NewPass@2026
       description: 修改密码
+    PageResultSignupVO:
+      type: object
+      properties:
+        records:
+          type: array
+          items:
+            $ref: "#/components/schemas/SignupVO"
+        total:
+          type: integer
+          format: int64
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+    ResultPageResultSignupVO:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/PageResultSignupVO"
+        traceId:
+          type: string
     OrderListVO:
       type: object
       properties:
@@ -4719,6 +5900,218 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CategoryVO"
+        traceId:
+          type: string
+    ArticleListVO:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: 资讯 ID
+          format: int64
+          example: 1
+        title:
+          type: string
+          description: 标题
+        cover:
+          type: string
+          description: 封面图
+        summary:
+          type: string
+          description: 摘要
+        author:
+          type: string
+          description: 作者
+        source:
+          type: string
+          description: 来源
+        projectId:
+          type: integer
+          description: 关联项目 ID
+          format: int64
+        projectName:
+          type: string
+          description: 关联项目名称
+        publishStatus:
+          type: string
+          description: 发布状态
+          example: PUBLISHED
+          enum:
+          - DRAFT
+          - PUBLISHED
+          - OFFLINE
+        top:
+          type: boolean
+          description: 是否置顶
+          example: true
+        sortOrder:
+          type: integer
+          description: 排序值
+          format: int32
+          example: 0
+        viewCount:
+          type: integer
+          description: 浏览量
+          format: int32
+          example: 36
+        createdAt:
+          type: string
+          description: 发布时间
+          format: date-time
+          example: 2026-12-07T10:00:00+08:00
+      description: 资讯列表项
+    PageResultArticleListVO:
+      type: object
+      properties:
+        records:
+          type: array
+          items:
+            $ref: "#/components/schemas/ArticleListVO"
+        total:
+          type: integer
+          format: int64
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+    ResultPageResultArticleListVO:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/PageResultArticleListVO"
+        traceId:
+          type: string
+    ActivityListVO:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: 活动 ID
+          format: int64
+          example: 1
+        title:
+          type: string
+          description: 标题
+        cover:
+          type: string
+          description: 封面图
+        summary:
+          type: string
+          description: 简介
+        inheritorId:
+          type: integer
+          description: 主办传承人档案 ID
+          format: int64
+          example: 1
+        inheritorName:
+          type: string
+          description: 主办传承人姓名
+          example: 陈守拙
+        projectId:
+          type: integer
+          description: 关联项目 ID
+          format: int64
+        projectName:
+          type: string
+          description: 关联项目名称
+        locationName:
+          type: string
+          description: 场地名称
+        startTime:
+          type: string
+          description: 开始时间
+          format: date-time
+          example: 2026-12-17T09:00:00+08:00
+        endTime:
+          type: string
+          description: 结束时间
+          format: date-time
+          example: 2026-12-17T12:00:00+08:00
+        signupStart:
+          type: string
+          description: 报名开始时间
+          format: date-time
+        signupEnd:
+          type: string
+          description: 报名截止时间
+          format: date-time
+        capacity:
+          type: integer
+          description: 名额上限
+          format: int32
+          example: 20
+        signupCount:
+          type: integer
+          description: 已报名人数
+          format: int32
+          example: 1
+        remaining:
+          type: integer
+          description: 剩余名额
+          format: int32
+          example: 19
+        fee:
+          type: number
+          description: 费用（元）
+          example: 128.0
+        auditStatus:
+          type: string
+          description: 审核状态
+          example: PASSED
+          enum:
+          - PENDING
+          - PASSED
+          - REJECTED
+        state:
+          type: string
+          description: 所处阶段
+          example: UPCOMING
+          enum:
+          - UPCOMING
+          - ONGOING
+          - ENDED
+        stateLabel:
+          type: string
+          description: 阶段中文
+          example: 即将开始
+        signupOpen:
+          type: boolean
+          description: 当前是否可报名
+          example: true
+      description: 活动列表项
+    PageResultActivityListVO:
+      type: object
+      properties:
+        records:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityListVO"
+        total:
+          type: integer
+          format: int64
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+    ResultPageResultActivityListVO:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/PageResultActivityListVO"
         traceId:
           type: string
     MeVO:

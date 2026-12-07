@@ -14,7 +14,7 @@ import com.example.heritage.common.result.PageResult;
 import com.example.heritage.heritage.entity.HeritageCategory;
 import com.example.heritage.heritage.entity.HeritageProject;
 import com.example.heritage.heritage.entity.ProjectInheritor;
-import com.example.heritage.heritage.enums.PublishStatus;
+import com.example.heritage.common.enums.PublishStatus;
 import com.example.heritage.heritage.repository.HeritageCategoryRepository;
 import com.example.heritage.heritage.repository.HeritageProjectRepository;
 import com.example.heritage.heritage.repository.ProjectInheritorRepository;

@@ -7,7 +7,7 @@ import com.example.heritage.heritage.dto.ProjectInheritorsDTO;
 import com.example.heritage.heritage.dto.ProjectSaveDTO;
 import com.example.heritage.heritage.dto.ProjectStatusDTO;
 import com.example.heritage.heritage.enums.ProjectLevel;
-import com.example.heritage.heritage.enums.PublishStatus;
+import com.example.heritage.common.enums.PublishStatus;
 import com.example.heritage.heritage.service.ProjectService;
 import com.example.heritage.heritage.vo.InheritorBriefVO;
 import com.example.heritage.heritage.vo.MediaVO;

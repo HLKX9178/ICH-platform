@@ -1,0 +1,404 @@
+### 资讯与活动 · 按顺序执行
+### 依赖 00-env.http 的 baseUrl；种子含 3 篇资讯（2 已发布 / 1 草稿）、3 个活动（1 待审 / 2 通过，含 1 个已结束）
+### 活动时间用 2099 年的固定值：既不会随时间变成"已结束"，也不需要脚本算时间
+
+@baseUrl = http://localhost:7245
+
+### 1 管理员登录
+# @name loginAdmin6
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "username": "admin", "password": "Admin@123456" }
+
+> {% client.global.set("adminToken", response.body.data.accessToken); %}
+
+### 2 买家登录
+# @name loginBuyer6
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "username": "user01", "password": "Admin@123456" }
+
+> {% client.global.set("buyerToken", response.body.data.accessToken); %}
+
+### 3 卖家登录（活动主办方）
+# @name loginSeller6
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "username": "inheritor01", "password": "Admin@123456" }
+
+> {% client.global.set("sellerToken", response.body.data.accessToken); %}
+
+### 4 另一个卖家（用于越权）
+# @name loginSeller6b
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "username": "inheritor02", "password": "Admin@123456" }
+
+> {% client.global.set("seller2Token", response.body.data.accessToken); %}
+
+### 5 前台资讯列表 —— 只含已发布，置顶第一
+GET {{baseUrl}}/public/articles?size=100
+
+> {%
+  const items = response.body.data.records;
+  client.test("前台只显示已发布资讯", () => {
+    items.forEach(a => client.assert(a.publishStatus === "PUBLISHED", a.title + " 未发布不应出现"));
+  });
+  client.assert(items.length > 0, "应有资讯");
+  client.assert(items[0].top === true, "置顶应排第一");
+  client.assert(!items.some(a => a.title.includes("草稿")), "草稿不应出现");
+%}
+
+### 6 草稿资讯前台 404
+GET {{baseUrl}}/admin/articles?status=DRAFT&size=100
+Authorization: Bearer {{adminToken}}
+
+> {%
+  const draft = response.body.data.records[0];
+  client.assert(draft, "应有草稿资讯");
+  client.global.set("draftId", draft.id);
+%}
+
+### 7 前台看草稿 —— 404
+GET {{baseUrl}}/public/articles/{{draftId}}
+
+> {%
+  client.test("草稿不可见", () => {
+    client.assert(response.status === 404, "应返回 404");
+    client.assert(response.body.code === 40401, "code 应为 40401");
+  });
+%}
+
+### 8 后台新建资讯 —— 初始草稿
+POST {{baseUrl}}/admin/articles
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "title": "测试资讯{{$timestamp}}", "summary": "测试集创建", "author": "测试" }
+
+> {%
+  client.assert(response.body.data.publishStatus === "DRAFT", "新资讯应为草稿");
+  client.global.set("articleId", response.body.data.id);
+%}
+
+### 9 没有正文就发布 —— 409
+POST {{baseUrl}}/admin/articles/{{articleId}}/status
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "publishStatus": "PUBLISHED" }
+
+> {%
+  client.test("发布前必须有正文", () => {
+    client.assert(response.status === 409, "应返回 409");
+    client.assert(response.body.message === "发布前请先填写正文", "提示语应为发布前请先填写正文");
+  });
+%}
+
+### 10 补正文
+POST {{baseUrl}}/admin/articles/{{articleId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "title": "测试资讯{{$timestamp}}", "summary": "测试集创建", "content": "<p>正文内容</p>", "author": "测试" }
+
+> {% client.assert(response.body.code === 0, "修改应成功"); %}
+
+### 11 发布
+POST {{baseUrl}}/admin/articles/{{articleId}}/status
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "publishStatus": "PUBLISHED" }
+
+> {% client.assert(response.body.code === 0, "发布应成功"); %}
+
+### 12 前台可见，且浏览量自增
+GET {{baseUrl}}/public/articles/{{articleId}}
+
+> {%
+  client.assert(response.body.data.publishStatus === "PUBLISHED", "应已发布");
+  client.global.set("view1", response.body.data.viewCount);
+%}
+
+### 13 再读一次 —— viewCount +1
+GET {{baseUrl}}/public/articles/{{articleId}}
+
+> {%
+  client.test("浏览量自增", () => {
+    client.assert(response.body.data.viewCount === Number(client.global.get("view1")) + 1, "浏览量应 +1");
+  });
+%}
+
+### 14 下架后前台 404
+POST {{baseUrl}}/admin/articles/{{articleId}}/status
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "publishStatus": "OFFLINE" }
+
+> {% client.assert(response.body.code === 0, "下架应成功"); %}
+
+### 15 前台确认 404
+GET {{baseUrl}}/public/articles/{{articleId}}
+
+> {% client.assert(response.status === 404, "下架后应 404"); %}
+
+### 16 删除测试资讯
+POST {{baseUrl}}/admin/articles/{{articleId}}/delete
+Authorization: Bearer {{adminToken}}
+
+> {% client.assert(response.body.code === 0, "删除应成功"); %}
+
+### 17 前台活动默认列表 —— 不含已结束
+GET {{baseUrl}}/public/activities?size=100
+
+> {%
+  const items = response.body.data.records;
+  client.test("默认不含已结束、只含已过审", () => {
+    items.forEach(a => client.assert(a.auditStatus === "PASSED", a.title + " 未过审不应出现"));
+    client.assert(!items.some(a => a.state === "ENDED"), "默认列表不应含已结束");
+  });
+%}
+
+### 18 往期活动 —— state=ENDED
+GET {{baseUrl}}/public/activities?size=50&state=ENDED
+
+> {%
+  const items = response.body.data.records;
+  client.assert(items.length > 0, "应有已结束的活动");
+  client.assert(items.every(a => a.state === "ENDED"), "应全为已结束");
+  client.assert(items.some(a => a.title === "苏绣藏品鉴赏（已结束）"), "应含种子的已结束活动");
+%}
+
+### 19 卖家发布活动 —— 待审核
+POST {{baseUrl}}/inheritor/activities
+Authorization: Bearer {{sellerToken}}
+Content-Type: application/json
+
+{
+  "title": "测试活动{{$timestamp}}",
+  "summary": "测试集创建",
+  "content": "<p>测试内容</p>",
+  "locationName": "测试工坊",
+  "address": "测试路 1 号",
+  "startTime": "2099-01-01T09:00:00+08:00",
+  "endTime": "2099-01-01T12:00:00+08:00",
+  "signupStart": "2098-12-01T00:00:00+08:00",
+  "signupEnd": "2098-12-31T00:00:00+08:00",
+  "capacity": 3,
+  "fee": 0
+}
+
+> {%
+  client.assert(response.body.data.auditStatus === "PENDING", "新活动应为待审核");
+  client.assert(response.body.data.state === "UPCOMING", "2099 年的活动应为即将开始");
+  client.assert(response.body.data.signupOpen === false, "未过审不应可报名");
+  client.global.set("activityId", response.body.data.id);
+%}
+
+### 20 待审时前台 404
+GET {{baseUrl}}/public/activities/{{activityId}}
+
+> {% client.assert(response.status === 404, "未过审应 404"); %}
+
+### 21 管理员审核通过
+POST {{baseUrl}}/admin/activities/{{activityId}}/audit
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "auditStatus": "PASSED", "reviewComment": "信息完整" }
+
+> {% client.assert(response.body.data.auditStatus === "PASSED", "应通过"); %}
+
+### 22 前台可见且可报名
+GET {{baseUrl}}/public/activities/{{activityId}}
+
+> {%
+  client.test("审核通过后可见", () => {
+    client.assert(response.body.data.auditStatus === "PASSED", "应已过审");
+    client.assert(response.body.data.signupOpen === true, "报名窗口内应可报名");
+    client.assert(response.body.data.mySignup === null, "未登录不应有 mySignup");
+  });
+%}
+
+### 23 买家报名
+POST {{baseUrl}}/user/activities/{{activityId}}/signup
+Authorization: Bearer {{buyerToken}}
+Content-Type: application/json
+
+{ "remark": "提前十分钟到" }
+
+> {%
+  client.test("报名成功", () => {
+    client.assert(response.body.data.status === "SIGNED_UP", "状态应为已报名");
+    client.assert(response.body.data.signupNo, "应有报名号");
+  });
+  client.global.set("signupId", response.body.data.id);
+%}
+
+### 24 重复报名 —— 40904
+POST {{baseUrl}}/user/activities/{{activityId}}/signup
+Authorization: Bearer {{buyerToken}}
+Content-Type: application/json
+
+{}
+
+> {%
+  client.test("不能重复报名", () => {
+    client.assert(response.status === 409, "应返回 409");
+    client.assert(response.body.code === 40904, "code 应为 40904");
+  });
+%}
+
+### 25 名额已占 1 个
+GET {{baseUrl}}/public/activities/{{activityId}}
+
+> {%
+  client.test("名额与剩余", () => {
+    client.assert(response.body.data.signupCount === 1, "已报名应为 1");
+    client.assert(response.body.data.remaining === 2, "剩余应为 2");
+    client.assert(response.body.data.mySignup.status === "SIGNED_UP", "登录时应带 mySignup");
+  });
+%}
+
+### 26 主办传承人看名单
+GET {{baseUrl}}/inheritor/activities/{{activityId}}/signups
+Authorization: Bearer {{sellerToken}}
+
+> {%
+  client.test("名单正确", () => {
+    const list = response.body.data.records;
+    client.assert(list.length === 1, "应有 1 条");
+    client.assert(list[0].signupNo, "应带报名号");
+    client.assert(list[0].accountName, "应带报名人");
+  });
+%}
+
+### 27 另一传承人看名单 —— 403
+GET {{baseUrl}}/inheritor/activities/{{activityId}}/signups
+Authorization: Bearer {{seller2Token}}
+
+> {%
+  client.test("只能看自己活动的名单", () => {
+    client.assert(response.status === 403, "应返回 403");
+    client.assert(response.body.code === 40302, "code 应为 40302");
+  });
+%}
+
+### 28 未到签到时间 —— 409
+POST {{baseUrl}}/inheritor/signups/{{signupId}}/checkin
+Authorization: Bearer {{sellerToken}}
+
+> {%
+  client.test("签到窗口未开", () => {
+    client.assert(response.status === 409, "应返回 409");
+    client.assert(response.body.message.includes("签到尚未开始"), "应提示签到尚未开始");
+  });
+%}
+
+### 29 取消报名 —— 名额回补
+POST {{baseUrl}}/user/signups/{{signupId}}/cancel
+Authorization: Bearer {{buyerToken}}
+
+> {% client.assert(response.body.data.status === "CANCELLED", "应变为已取消"); %}
+
+### 30 取消后剩余恢复
+GET {{baseUrl}}/public/activities/{{activityId}}
+
+> {%
+  client.test("名额回补", () => {
+    client.assert(response.body.data.signupCount === 0, "已报名应回到 0");
+    client.assert(response.body.data.remaining === 3, "剩余应回到 3");
+  });
+%}
+
+### 31 重新报名 —— 复用同一条记录
+POST {{baseUrl}}/user/activities/{{activityId}}/signup
+Authorization: Bearer {{buyerToken}}
+Content-Type: application/json
+
+{}
+
+> {%
+  client.test("重新报名复用记录", () => {
+    client.assert(response.body.code === 0, "应成功");
+    client.assert(response.body.data.id === Number(client.global.get("signupId")), "报名 ID 应不变");
+    client.assert(response.body.data.status === "SIGNED_UP", "状态应回到已报名");
+  });
+%}
+
+### 32 我的报名
+GET {{baseUrl}}/user/signups?size=20
+Authorization: Bearer {{buyerToken}}
+
+> {%
+  client.test("我的报名含刚报的这场", () => {
+    const ids = response.body.data.records.map(s => s.activityId);
+    client.assert(ids.includes(Number(client.global.get("activityId"))), "应包含刚报的活动");
+  });
+%}
+
+### 33 时间窗非法 —— 400
+POST {{baseUrl}}/inheritor/activities
+Authorization: Bearer {{sellerToken}}
+Content-Type: application/json
+
+{
+  "title": "时间错误{{$timestamp}}",
+  "startTime": "2099-01-01T09:00:00+08:00",
+  "endTime": "2099-01-01T12:00:00+08:00",
+  "signupStart": "2098-12-01T00:00:00+08:00",
+  "signupEnd": "2099-02-01T00:00:00+08:00",
+  "capacity": 5
+}
+
+> {%
+  client.test("报名截止不能晚于活动结束", () => {
+    client.assert(response.status === 400, "应返回 400");
+    client.assert(response.body.message.includes("报名截止时间不能晚于活动结束时间"), "提示语应明确");
+  });
+%}
+
+### 34 名额减到"刚好等于已报名人数" —— 允许（只有小于才拒绝）
+### 说明：当前活动有 1 人报名，最小名额就是 1，所以这里验证的是允许的边界；
+###       "小于已报名人数" 的 409 由 ContentApiTest 用 2 人报名 + 名额 1 覆盖
+POST {{baseUrl}}/inheritor/activities/{{activityId}}
+Authorization: Bearer {{sellerToken}}
+Content-Type: application/json
+
+{
+  "title": "测试活动{{$timestamp}}",
+  "startTime": "2099-01-01T09:00:00+08:00",
+  "endTime": "2099-01-01T12:00:00+08:00",
+  "signupStart": "2098-12-01T00:00:00+08:00",
+  "signupEnd": "2098-12-31T00:00:00+08:00",
+  "capacity": 1
+}
+
+> {%
+  client.test("名额等于已报名人数是允许的", () => {
+    client.assert(response.body.code === 0, "应允许保存");
+    client.assert(response.body.data.capacity === 1, "名额应为 1");
+    client.assert(response.body.data.signupCount === 1, "已报名不应变化");
+    client.assert(response.body.data.auditStatus === "PENDING", "改内容后应退回待审核");
+  });
+%}
+
+### 35 普通用户不能发布活动 —— 403
+POST {{baseUrl}}/inheritor/activities
+Authorization: Bearer {{buyerToken}}
+Content-Type: application/json
+
+{ "title": "越权测试" }
+
+> {%
+  client.test("角色不足", () => {
+    client.assert(response.status === 403, "应返回 403");
+    client.assert(response.body.code === 40301, "code 应为 40301");
+  });
+%}

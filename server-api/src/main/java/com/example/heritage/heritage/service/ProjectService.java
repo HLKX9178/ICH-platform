@@ -17,7 +17,7 @@ import com.example.heritage.heritage.entity.HeritageMedia;
 import com.example.heritage.heritage.entity.HeritageProject;
 import com.example.heritage.heritage.entity.ProjectInheritor;
 import com.example.heritage.heritage.enums.ProjectLevel;
-import com.example.heritage.heritage.enums.PublishStatus;
+import com.example.heritage.common.enums.PublishStatus;
 import com.example.heritage.heritage.repository.HeritageCategoryRepository;
 import com.example.heritage.heritage.repository.HeritageMediaRepository;
 import com.example.heritage.heritage.repository.HeritageProjectRepository;

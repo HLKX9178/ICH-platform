@@ -2,7 +2,7 @@ package com.example.heritage.heritage.vo;
 
 import com.example.heritage.heritage.entity.HeritageProject;
 import com.example.heritage.heritage.enums.ProjectLevel;
-import com.example.heritage.heritage.enums.PublishStatus;
+import com.example.heritage.common.enums.PublishStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.Instant;
