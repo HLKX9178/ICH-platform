@@ -12,6 +12,27 @@
 2. `.codex/开发规范/00-索引.md`
 3. `计划与方案/非遗系统-优化复现-技术方案.md` 的 §1、§5、§6、§7
 
+## 工作区纪律
+
+工作区只放项目本身。生成任何文件前先判断它属于哪一类，落到固定位置：
+
+| 内容 | 位置 | 入库 |
+|------|------|------|
+| 代码、迁移、配置 | `server-api/` | ✓ |
+| 开发规范、交付记录 | `.codex/` | ✓ |
+| 本项目的方案、计划、设计 | `计划与方案/` | ✓ |
+| 给前端的接口文档 | `docs/api/` | ✓ |
+| 接口测试集 | `server-api/http/` | ✓ |
+| 课程笔记、外部调研、参考实现、截图素材等**非本项目产出** | `参考资料/` | ✓（>10MB 的二进制不入库） |
+| 临时草稿、脚本试验、导出物 | `.workbuddy/trash/` 或系统临时目录 | ✗ |
+
+禁止：
+
+- 在根目录新建零散 `.md` / `.txt` / `.sql` / 截图；
+- 把分析、笔记、草稿写进 `server-api/`；
+- 未经确认删除历史文档——先列清单，同意后移到 `.workbuddy/trash/YYYY-MM-DD/`；
+- 同一主题新建第二份文件，优先追加到已有文档对应章节。
+
 ## 技术栈（不得擅自更换）
 
 Java 17 · Spring Boot 3.3.x · Spring Data JPA · PostgreSQL 16 + pgvector · Flyway · Spring Security 6 + JWT · springdoc-openapi · Testcontainers · Docker Compose
