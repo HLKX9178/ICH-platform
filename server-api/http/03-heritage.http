@@ -1,0 +1,315 @@
+### 非遗内容模块（门类 / 项目 / 传承人审核）· 按顺序执行
+### 依赖 00-env.http 的 baseUrl；种子数据已含 4 个门类、2 个已发布项目、1 个草稿
+### 注意：中文查询串必须 URL 编码（%E8%8B%8F%E7%BB%A3 = 苏绣），否则 Tomcat 直接 400
+
+### 1 管理员登录
+# @name loginAdmin3
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "Admin@123456"
+}
+
+> {%
+  client.global.set("adminToken", response.body.data.accessToken);
+%}
+
+### 2 公开门类列表 —— 只含启用项
+GET {{baseUrl}}/public/categories
+
+> {%
+  client.test("门类可用", () => {
+    client.assert(response.body.code === 0, "code 应为 0");
+    client.assert(response.body.data.length >= 4, "种子数据应有 4 个门类");
+    response.body.data.forEach(c => client.assert(c.status === "ENABLED", "应均为启用"));
+  });
+%}
+
+### 3 公开项目列表 —— 只含已发布，草稿不可见
+GET {{baseUrl}}/public/heritage-projects?size=20
+
+> {%
+  client.test("前台只看到已发布", () => {
+    const names = response.body.data.records.map(r => r.name);
+    client.assert(names.includes("苏绣"), "应包含苏绣");
+    client.assert(!names.includes("龙泉青瓷"), "草稿不应出现");
+    response.body.data.records.forEach(r =>
+      client.assert(r.publishStatus === "PUBLISHED", "状态应均为 PUBLISHED"));
+  });
+%}
+
+### 4 中文关键字筛选（已 URL 编码）
+GET {{baseUrl}}/public/heritage-projects?keyword=%E8%8B%8F%E7%BB%A3&level=NATIONAL
+
+> {%
+  client.test("筛选命中苏绣", () => {
+    client.assert(response.body.data.total === 1, "应只命中 1 条");
+    client.assert(response.body.data.records[0].levelLabel === "国家级", "应带级别中文");
+    client.assert(response.body.data.records[0].categoryName === "传统技艺", "应带门类名");
+  });
+%}
+
+### 5 项目详情 —— 浏览量自增
+GET {{baseUrl}}/public/heritage-projects/1
+
+> {%
+  const first = response.body.data.viewCount;
+  client.test("详情字段完整", () => {
+    client.assert(response.body.data.media.length > 0, "应有媒体");
+    client.assert(Array.isArray(response.body.data.inheritors), "应有传承人数组");
+  });
+  client.global.set("viewBefore", first);
+%}
+
+### 6 再查一次 —— 浏览量 +1
+GET {{baseUrl}}/public/heritage-projects/1
+
+> {%
+  client.test("浏览量累加", () => {
+    const before = parseInt(client.global.get("viewBefore"));
+    client.assert(response.body.data.viewCount === before + 1,
+      "应比上一次多 1，实际 " + response.body.data.viewCount);
+  });
+%}
+
+### 7 草稿项目详情 —— 应 404（不确认存在性）
+GET {{baseUrl}}/public/heritage-projects/3
+
+> {%
+  client.test("草稿不可见", () => {
+    client.assert(response.status === 404, "HTTP 应为 404，实际 " + response.status);
+    client.assert(response.body.code === 40401, "code 应为 40401");
+  });
+%}
+
+### 8 后台项目列表 —— 含草稿
+GET {{baseUrl}}/admin/heritage-projects?size=20
+Authorization: Bearer {{adminToken}}
+
+> {%
+  client.test("后台能看到草稿", () => {
+    const statuses = response.body.data.records.map(r => r.publishStatus);
+    client.assert(statuses.includes("DRAFT"), "应包含草稿");
+  });
+%}
+
+### 9 新建项目 —— 默认草稿
+# @name createProject
+POST {{baseUrl}}/admin/heritage-projects
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "categoryId": 3,
+  "name": "测试纸马",
+  "level": "COUNTY",
+  "summary": "集成验证用项目",
+  "cover": "/files/demo/test.jpg"
+}
+
+> {%
+  client.test("新项目为草稿", () => {
+    client.assert(response.body.code === 0, "code 应为 0");
+    client.assert(response.body.data.publishStatus === "DRAFT", "初始应为 DRAFT");
+  });
+  client.global.set("newProjectId", response.body.data.id);
+%}
+
+### 10 保存媒体（整组替换）
+POST {{baseUrl}}/admin/heritage-projects/{{newProjectId}}/media/save
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "items": [
+    { "mediaType": "IMAGE", "url": "/files/demo/a.jpg", "title": "图一", "sortOrder": 0 },
+    { "mediaType": "VIDEO", "url": "/files/demo/a.mp4", "title": "视频", "sortOrder": 1 }
+  ]
+}
+
+> {%
+  client.test("媒体已保存", () => {
+    client.assert(response.body.data.length === 2, "应有 2 条媒体");
+    client.assert(response.body.data[1].mediaType === "VIDEO", "顺序应按提交顺序");
+  });
+%}
+
+### 11 发布项目
+POST {{baseUrl}}/admin/heritage-projects/{{newProjectId}}/status
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "publishStatus": "PUBLISHED"
+}
+
+> {%
+  client.test("发布成功", () => {
+    client.assert(response.body.code === 0, "code 应为 0");
+  });
+%}
+
+### 12 发布后前台可见
+GET {{baseUrl}}/public/heritage-projects?keyword=%E6%B5%8B%E8%AF%95%E7%BA%B8%E9%A9%AC
+
+> {%
+  client.test("前台已出现", () => {
+    client.assert(response.body.data.total >= 1, "应能搜到刚发布的项目");
+  });
+%}
+
+### 13 无封面发布 —— 应 409
+# @name noCover
+POST {{baseUrl}}/admin/heritage-projects
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "categoryId": 3,
+  "name": "无封面项目",
+  "level": "COUNTY"
+}
+
+> {%
+  client.global.set("noCoverId", response.body.data.id);
+%}
+
+###
+POST {{baseUrl}}/admin/heritage-projects/{{noCoverId}}/status
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "publishStatus": "PUBLISHED"
+}
+
+> {%
+  client.test("缺封面不能发布", () => {
+    client.assert(response.status === 409, "HTTP 应为 409，实际 " + response.status);
+    client.assert(response.body.message.includes("封面"), "提示应指向封面");
+  });
+%}
+
+### 14 删除有项目的门类 —— 应 409
+POST {{baseUrl}}/admin/categories/1/delete
+Authorization: Bearer {{adminToken}}
+
+> {%
+  client.test("门类有项目时不能删", () => {
+    client.assert(response.status === 409, "HTTP 应为 409");
+    client.assert(response.body.message.includes("项目"), "提示应说明还有项目");
+  });
+%}
+
+### 15 新增门类 → 停用 → 前台消失
+# @name createCategory
+POST {{baseUrl}}/admin/categories
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "临时门类",
+  "sortOrder": 99,
+  "description": "验证停用"
+}
+
+> {%
+  client.global.set("newCategoryId", response.body.data.id);
+%}
+
+###
+POST {{baseUrl}}/admin/categories/{{newCategoryId}}/status
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "status": "DISABLED"
+}
+
+> {%
+  client.test("停用成功", () => {
+    client.assert(response.body.code === 0, "code 应为 0");
+  });
+%}
+
+###
+GET {{baseUrl}}/public/categories
+
+> {%
+  client.test("停用后前台不展示", () => {
+    const hasTemp = response.body.data.some(c => c.name === "临时门类");
+    client.assert(!hasTemp, "停用门类不应出现在前台");
+  });
+%}
+
+### 16 传承人审核队列 —— 待审核
+GET {{baseUrl}}/admin/inheritors?auditStatus=PENDING&page=1&size=5
+Authorization: Bearer {{adminToken}}
+
+> {%
+  client.test("队列可读", () => {
+    client.assert(response.body.code === 0, "code 应为 0");
+    const records = response.body.data.records;
+    records.forEach(r => {
+      client.assert(r.auditStatus === "PENDING", "应只有待审核");
+      client.assert(!!r.username, "应带上登录用户名");
+    });
+    client.global.set("pendingId", records.length ? records[0].id : "");
+  });
+%}
+
+### 17 驳回但不填意见 —— 应 400
+POST {{baseUrl}}/admin/inheritors/{{pendingId}}/audit
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "auditStatus": "REJECTED"
+}
+
+> {%
+  client.test("驳回必须填意见", () => {
+    client.assert(response.status === 400, "HTTP 应为 400，实际 " + response.status);
+  });
+%}
+
+### 18 审核通过
+POST {{baseUrl}}/admin/inheritors/{{pendingId}}/audit
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "auditStatus": "PASSED"
+}
+
+> {%
+  client.test("审核通过", () => {
+    client.assert(response.body.code === 0, "code 应为 0");
+  });
+%}
+
+### 19 普通用户访问后台 —— 应 403
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "user01",
+  "password": "Admin@123456"
+}
+
+> {%
+  client.global.set("userToken", response.body.data.accessToken);
+%}
+
+###
+GET {{baseUrl}}/admin/heritage-projects
+Authorization: Bearer {{userToken}}
+
+> {%
+  client.test("普通用户被拦", () => {
+    client.assert(response.status === 403, "HTTP 应为 403");
+    client.assert(response.body.code === 40301, "code 应为 40301");
+  });
+%}

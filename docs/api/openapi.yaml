@@ -11,7 +11,7 @@ info:
     name: ICH Platform
   version: v0.1
 servers:
-- url: http://localhost:50361
+- url: http://localhost:59375
   description: Generated server url
 security:
 - bearerAuth: []
@@ -149,13 +149,371 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ResultLoginVO"
+  /admin/inheritors/{id}/audit:
+    post:
+      tags:
+      - 传承人审核
+      summary: 审核传承人档案
+      description: 结论为 REJECTED 时必须填写审核意见
+      operationId: audit
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InheritorAuditDTO"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultVoid"
+  /admin/heritage-projects:
+    get:
+      tags:
+      - 项目管理
+      summary: 项目分页列表
+      description: 含草稿与已下架；支持门类、级别、状态、关键字筛选
+      operationId: page_1
+      parameters:
+      - name: categoryId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: level
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - NATIONAL
+          - PROVINCIAL
+          - MUNICIPAL
+          - COUNTY
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - DRAFT
+          - PUBLISHED
+          - OFFLINE
+      - name: keyword
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 10
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultPageResultProjectListVO"
+    post:
+      tags:
+      - 项目管理
+      summary: 新增项目
+      description: 初始状态为 DRAFT，需单独调用发布接口
+      operationId: create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectSaveDTO"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultProjectDetailVO"
+  /admin/heritage-projects/{id}:
+    get:
+      tags:
+      - 项目管理
+      summary: 项目详情（编辑用）
+      operationId: detail
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultProjectDetailVO"
+    post:
+      tags:
+      - 项目管理
+      summary: 修改项目
+      operationId: update_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectSaveDTO"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultProjectDetailVO"
+  /admin/heritage-projects/{id}/status:
+    post:
+      tags:
+      - 项目管理
+      summary: 发布 / 下架
+      description: 发布前必须有封面与摘要
+      operationId: changeStatus
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectStatusDTO"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultVoid"
+  /admin/heritage-projects/{id}/media/save:
+    post:
+      tags:
+      - 项目管理
+      summary: 整组保存项目媒体
+      description: 传空数组表示清空
+      operationId: saveMedia
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MediaSaveDTO"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultListMediaVO"
+  /admin/heritage-projects/{id}/inheritors/save:
+    post:
+      tags:
+      - 项目管理
+      summary: 整组保存关联传承人
+      description: 传的是传承人档案 ID，不是账号 ID
+      operationId: saveInheritors
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectInheritorsDTO"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultListInheritorBriefVO"
+  /admin/heritage-projects/{id}/delete:
+    post:
+      tags:
+      - 项目管理
+      summary: 删除项目
+      description: 媒体与关联关系由数据库级联清理
+      operationId: delete
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultVoid"
+  /admin/categories:
+    get:
+      tags:
+      - 门类管理
+      summary: 门类列表
+      description: 含已停用门类，按排序值升序
+      operationId: list
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultListCategoryVO"
+    post:
+      tags:
+      - 门类管理
+      summary: 新增门类
+      operationId: create_1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategorySaveDTO"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultCategoryVO"
+  /admin/categories/{id}:
+    post:
+      tags:
+      - 门类管理
+      summary: 修改门类
+      operationId: update_2
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategorySaveDTO"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultCategoryVO"
+  /admin/categories/{id}/status:
+    post:
+      tags:
+      - 门类管理
+      summary: 启用 / 停用门类
+      description: 停用后前台筛选不再出现该门类
+      operationId: changeStatus_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryStatusDTO"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultVoid"
+  /admin/categories/{id}/delete:
+    post:
+      tags:
+      - 门类管理
+      summary: 删除门类
+      description: 门类下还有项目时拒绝删除
+      operationId: delete_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultVoid"
   /admin/accounts/{id}/status:
     post:
       tags:
       - 账号管理
       summary: 启用 / 禁用账号
       description: 禁用后立即吊销其全部刷新令牌；不能禁用自己
-      operationId: changeStatus
+      operationId: changeStatus_2
       parameters:
       - name: id
         in: path
@@ -255,6 +613,91 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ResultVoid"
+  /public/heritage-projects:
+    get:
+      tags:
+      - 非遗内容（公开）
+      summary: 项目分页列表
+      description: 只返回已发布项目；支持门类、级别、关键字筛选
+      operationId: projects
+      parameters:
+      - name: categoryId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: level
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - NATIONAL
+          - PROVINCIAL
+          - MUNICIPAL
+          - COUNTY
+      - name: keyword
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 10
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultPageResultProjectListVO"
+  /public/heritage-projects/{id}:
+    get:
+      tags:
+      - 非遗内容（公开）
+      summary: 项目详情
+      description: 累加浏览量；未发布或不存在都返回 404
+      operationId: projectDetail
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultProjectDetailVO"
+  /public/categories:
+    get:
+      tags:
+      - 非遗内容（公开）
+      summary: 门类列表
+      description: 只返回启用中的门类，前台当筛选字典用
+      operationId: categories
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultListCategoryVO"
   /auth/me:
     get:
       tags:
@@ -269,13 +712,56 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ResultMeVO"
+  /admin/inheritors:
+    get:
+      tags:
+      - 传承人审核
+      summary: 传承人档案分页列表
+      description: 默认按提交时间正序，待审核的排在前面便于处理
+      operationId: page
+      parameters:
+      - name: auditStatus
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - PENDING
+          - PASSED
+          - REJECTED
+      - name: keyword
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 10
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultPageResultAdminInheritorVO"
   /admin/accounts:
     get:
       tags:
       - 账号管理
       summary: 账号分页列表
       description: 支持用户名模糊搜索、角色与状态筛选，按创建时间倒序
-      operationId: page
+      operationId: page_2
       parameters:
       - name: keyword
         in: query
@@ -685,6 +1171,433 @@ components:
           description: 密码
           example: Admin@123456
       description: 登录入参
+    InheritorAuditDTO:
+      required:
+      - auditStatus
+      type: object
+      properties:
+        auditStatus:
+          type: string
+          description: 审核结论，只能是 PASSED 或 REJECTED
+          example: PASSED
+          enum:
+          - PENDING
+          - PASSED
+          - REJECTED
+        reviewComment:
+          maxLength: 500
+          minLength: 0
+          type: string
+          description: 审核意见，驳回时必填
+          example: 材料不足以证明从艺经历，请补充师承证明
+      description: 审核传承人档案
+    ProjectSaveDTO:
+      required:
+      - categoryId
+      - level
+      - name
+      type: object
+      properties:
+        categoryId:
+          type: integer
+          description: 所属门类 ID
+          format: int64
+          example: 1
+        name:
+          maxLength: 100
+          minLength: 0
+          type: string
+          description: 项目名称
+          example: 苏绣
+        level:
+          type: string
+          description: 级别
+          example: NATIONAL
+          enum:
+          - NATIONAL
+          - PROVINCIAL
+          - MUNICIPAL
+          - COUNTY
+        regionCode:
+          maxLength: 20
+          minLength: 0
+          type: string
+          description: 地区编码
+          example: "320500"
+        cover:
+          maxLength: 255
+          minLength: 0
+          type: string
+          description: 封面相对路径
+        summary:
+          maxLength: 500
+          minLength: 0
+          type: string
+          description: 摘要，列表页展示
+          example: 以针代笔、以线代墨的江南刺绣技艺
+        content:
+          type: string
+          description: 正文富文本
+        originLng:
+          maximum: 180.0
+          exclusiveMaximum: false
+          minimum: -180.0
+          exclusiveMinimum: false
+          type: number
+          description: 起源地经度（GCJ-02）
+          example: 120.5853
+        originLat:
+          maximum: 90.0
+          exclusiveMaximum: false
+          minimum: -90.0
+          exclusiveMinimum: false
+          type: number
+          description: 起源地纬度（GCJ-02）
+          example: 31.2989
+        originEra:
+          maxLength: 50
+          minLength: 0
+          type: string
+          description: 起源年代
+          example: 宋代
+      description: 保存非遗项目
+    InheritorBriefVO:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: 传承人档案 ID
+          format: int64
+          example: 1
+        realName:
+          type: string
+          description: 真实姓名
+          example: 陈守拙
+        styleSchool:
+          type: string
+          description: 流派
+          example: 苏绣·平针
+        avatar:
+          type: string
+          description: 头像
+      description: 传承人摘要
+    MediaVO:
+      type: object
+      properties:
+        mediaType:
+          type: string
+          description: 类型
+          example: IMAGE
+          enum:
+          - IMAGE
+          - VIDEO
+          - AUDIO
+        url:
+          type: string
+          description: 相对路径
+        title:
+          type: string
+          description: 标题
+        sortOrder:
+          type: integer
+          description: 排序值
+          format: int32
+      description: 项目媒体
+    ProjectDetailVO:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: ID
+          format: int64
+          example: 1
+        name:
+          type: string
+          description: 名称
+          example: 苏绣
+        categoryId:
+          type: integer
+          description: 门类 ID
+          format: int64
+          example: 1
+        categoryName:
+          type: string
+          description: 门类名称
+          example: 传统技艺
+        level:
+          type: string
+          description: 级别
+          example: NATIONAL
+          enum:
+          - NATIONAL
+          - PROVINCIAL
+          - MUNICIPAL
+          - COUNTY
+        levelLabel:
+          type: string
+          description: 级别中文
+          example: 国家级
+        regionCode:
+          type: string
+          description: 地区编码
+          example: "320500"
+        cover:
+          type: string
+          description: 封面
+        summary:
+          type: string
+          description: 摘要
+        content:
+          type: string
+          description: 正文富文本
+        viewCount:
+          type: integer
+          description: 浏览量
+          format: int32
+          example: 129
+        publishStatus:
+          type: string
+          description: 发布状态
+          example: PUBLISHED
+          enum:
+          - DRAFT
+          - PUBLISHED
+          - OFFLINE
+        originLng:
+          type: number
+          description: 起源地经度（GCJ-02）
+          example: 120.5853
+        originLat:
+          type: number
+          description: 起源地纬度（GCJ-02）
+          example: 31.2989
+        originEra:
+          type: string
+          description: 起源年代
+          example: 宋代
+        media:
+          type: array
+          description: 媒体列表
+          items:
+            $ref: "#/components/schemas/MediaVO"
+        inheritors:
+          type: array
+          description: 关联传承人
+          items:
+            $ref: "#/components/schemas/InheritorBriefVO"
+        createdAt:
+          type: string
+          description: 创建时间
+          format: date-time
+        updatedAt:
+          type: string
+          description: 更新时间
+          format: date-time
+      description: 非遗项目详情
+    ResultProjectDetailVO:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/ProjectDetailVO"
+        traceId:
+          type: string
+    ProjectStatusDTO:
+      required:
+      - publishStatus
+      type: object
+      properties:
+        publishStatus:
+          type: string
+          description: 目标状态；PUBLISHED 才会出现在前台
+          example: PUBLISHED
+          enum:
+          - DRAFT
+          - PUBLISHED
+          - OFFLINE
+      description: 变更项目发布状态
+    MediaItemDTO:
+      required:
+      - mediaType
+      - url
+      type: object
+      properties:
+        mediaType:
+          type: string
+          description: 类型
+          example: IMAGE
+          enum:
+          - IMAGE
+          - VIDEO
+          - AUDIO
+        url:
+          maxLength: 500
+          minLength: 0
+          type: string
+          description: 相对路径，必须来自上传接口
+          example: /files/heritage/image/20261207/a.jpg
+        title:
+          maxLength: 100
+          minLength: 0
+          type: string
+          description: 标题
+          example: 双面绣·猫
+        sortOrder:
+          minimum: 0
+          type: integer
+          description: 排序值，越小越靠前
+          format: int32
+          example: 0
+      description: 项目媒体项
+    MediaSaveDTO:
+      type: object
+      properties:
+        items:
+          type: array
+          description: 媒体列表，传空数组表示清空
+          items:
+            $ref: "#/components/schemas/MediaItemDTO"
+      description: 整组保存项目媒体
+    ResultListMediaVO:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/MediaVO"
+        traceId:
+          type: string
+    ProjectInheritorsDTO:
+      type: object
+      properties:
+        inheritorIds:
+          maxItems: 50
+          minItems: 0
+          type: array
+          description: 传承人档案 ID 列表，顺序即展示顺序；传空数组表示解除全部关联
+          items:
+            type: integer
+            description: 传承人档案 ID 列表，顺序即展示顺序；传空数组表示解除全部关联
+            format: int64
+      description: 整组保存项目关联传承人
+    ResultListInheritorBriefVO:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/InheritorBriefVO"
+        traceId:
+          type: string
+    CategorySaveDTO:
+      required:
+      - name
+      type: object
+      properties:
+        name:
+          maxLength: 50
+          minLength: 0
+          type: string
+          description: 门类名称
+          example: 传统技艺
+        icon:
+          maxLength: 255
+          minLength: 0
+          type: string
+          description: 图标相对路径或图标名
+          example: embroidery
+        sortOrder:
+          maximum: 9999
+          minimum: 0
+          type: integer
+          description: 排序值，越小越靠前
+          format: int32
+          example: 10
+        description:
+          maxLength: 500
+          minLength: 0
+          type: string
+          description: 说明
+          example: 刺绣、陶瓷、木作等手工技艺
+        status:
+          type: string
+          description: 状态，不传默认启用
+          example: ENABLED
+          enum:
+          - ENABLED
+          - DISABLED
+      description: 保存门类
+    CategoryVO:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: ID
+          format: int64
+          example: 1
+        name:
+          type: string
+          description: 名称
+          example: 传统技艺
+        icon:
+          type: string
+          description: 图标
+          example: embroidery
+        sortOrder:
+          type: integer
+          description: 排序值
+          format: int32
+          example: 10
+        status:
+          type: string
+          description: 状态
+          example: ENABLED
+          enum:
+          - ENABLED
+          - DISABLED
+        description:
+          type: string
+          description: 说明
+      description: 非遗门类
+    ResultCategoryVO:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/CategoryVO"
+        traceId:
+          type: string
+    CategoryStatusDTO:
+      required:
+      - status
+      type: object
+      properties:
+        status:
+          type: string
+          description: 目标状态
+          example: DISABLED
+          enum:
+          - ENABLED
+          - DISABLED
+      description: 变更门类状态
     AccountStatusDTO:
       required:
       - status
@@ -811,6 +1724,111 @@ components:
           description: 新密码，8–20 位且含字母与数字
           example: NewPass@2026
       description: 修改密码
+    PageResultProjectListVO:
+      type: object
+      properties:
+        records:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProjectListVO"
+        total:
+          type: integer
+          format: int64
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+    ProjectListVO:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: ID
+          format: int64
+          example: 1
+        name:
+          type: string
+          description: 名称
+          example: 苏绣
+        cover:
+          type: string
+          description: 封面
+        summary:
+          type: string
+          description: 摘要
+        level:
+          type: string
+          description: 级别
+          example: NATIONAL
+          enum:
+          - NATIONAL
+          - PROVINCIAL
+          - MUNICIPAL
+          - COUNTY
+        levelLabel:
+          type: string
+          description: 级别中文
+          example: 国家级
+        categoryId:
+          type: integer
+          description: 门类 ID
+          format: int64
+          example: 1
+        categoryName:
+          type: string
+          description: 门类名称
+          example: 传统技艺
+        regionCode:
+          type: string
+          description: 地区编码
+          example: "320500"
+        viewCount:
+          type: integer
+          description: 浏览量
+          format: int32
+          example: 128
+        publishStatus:
+          type: string
+          description: 发布状态
+          example: PUBLISHED
+          enum:
+          - DRAFT
+          - PUBLISHED
+          - OFFLINE
+        createdAt:
+          type: string
+          description: 创建时间
+          format: date-time
+          example: 2026-12-07T17:10:00+08:00
+      description: 非遗项目列表项
+    ResultPageResultProjectListVO:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/PageResultProjectListVO"
+        traceId:
+          type: string
+    ResultListCategoryVO:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryVO"
+        traceId:
+          type: string
     MeVO:
       type: object
       properties:
@@ -854,6 +1872,101 @@ components:
           type: string
         data:
           $ref: "#/components/schemas/MeVO"
+        traceId:
+          type: string
+    AdminInheritorVO:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: 档案 ID
+          format: int64
+          example: 2
+        accountId:
+          type: integer
+          description: 账号 ID
+          format: int64
+          example: 5
+        username:
+          type: string
+          description: 登录用户名
+          example: li33812
+        realName:
+          type: string
+          description: 真实姓名
+          example: 李慕白
+        gender:
+          type: string
+          description: 性别
+          example: MALE
+          enum:
+          - MALE
+          - FEMALE
+          - UNKNOWN
+        birthDate:
+          type: string
+          description: 出生日期
+          format: date
+          example: 1972-09-08
+        regionCode:
+          type: string
+          description: 地区编码
+          example: "330100"
+        practiceYears:
+          type: integer
+          description: 从艺年限
+          format: int32
+          example: 30
+        bio:
+          type: string
+          description: 从艺经历
+        auditStatus:
+          type: string
+          description: 审核状态
+          example: PENDING
+          enum:
+          - PENDING
+          - PASSED
+          - REJECTED
+        reviewComment:
+          type: string
+          description: 审核意见
+        reviewedAt:
+          type: string
+          description: 审核时间
+          format: date-time
+        createdAt:
+          type: string
+          description: 提交时间
+          format: date-time
+          example: 2026-12-07T16:56:53+08:00
+      description: 后台传承人档案
+    PageResultAdminInheritorVO:
+      type: object
+      properties:
+        records:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminInheritorVO"
+        total:
+          type: integer
+          format: int64
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+    ResultPageResultAdminInheritorVO:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/PageResultAdminInheritorVO"
         traceId:
           type: string
     AccountListVO:

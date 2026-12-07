@@ -5,6 +5,7 @@ import com.example.heritage.common.enums.AuditStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
 import java.util.Collection;
 import java.util.List;
@@ -16,7 +17,8 @@ import java.util.Optional;
  * <p>按账号查是"我的档案"的主路径；批量查用于管理端列表补名字，
  * 避免为了显示一个姓名而逐条查库。</p>
  */
-public interface InheritorProfileRepository extends JpaRepository<InheritorProfile, Long> {
+public interface InheritorProfileRepository
+        extends JpaRepository<InheritorProfile, Long>, JpaSpecificationExecutor<InheritorProfile> {
 
     Optional<InheritorProfile> findByAccountId(Long accountId);
 
