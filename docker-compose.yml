@@ -1,0 +1,33 @@
+# 开发环境：只起数据库，后端用 IDE 或 mvn spring-boot:run 跑，改代码不必重建镜像。
+# 演示部署时再补 app 服务（见里程碑 W3 D14–15）。
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: ich-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ich_platform
+      POSTGRES_USER: ich
+      POSTGRES_PASSWORD: ich_dev_pwd
+      TZ: Asia/Shanghai
+    ports:
+      # 宿主 5433，避免与本机可能已有的 5432 冲突
+      - "5433:5432"
+    volumes:
+      - ich_pgdata:/var/lib/postgresql/data
+    command:
+      - postgres
+      - -c
+      - timezone=Asia/Shanghai
+      # 慢查询门槛 500ms，答辩演示"我们看过执行计划"时有据可依
+      - -c
+      - log_min_duration_statement=500
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ich -d ich_platform"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  ich_pgdata:

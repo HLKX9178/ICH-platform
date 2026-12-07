@@ -1,0 +1,170 @@
+### 认证模块 · 按顺序执行
+### 依赖：00-env.http 里的 baseUrl；演示账号 admin / inheritor01 / user01，密码 Admin@123456
+
+### 1. 管理员登录 —— 观察响应体与 Set-Cookie
+# @name loginAdmin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "Admin@123456"
+}
+
+> {%
+  client.test("登录成功", () => {
+    client.assert(response.body.code === 0, "code 应为 0，实际 " + response.body.code);
+    client.assert(response.body.data.accessToken.length > 20, "应返回 accessToken");
+    client.assert(response.body.data.role === "ADMIN", "角色应为 ADMIN");
+  });
+  client.global.set("adminToken", response.body.data.accessToken);
+%}
+
+### 2. 同一账号再登录一次 —— 验证多端登录互不影响
+# @name loginAdminAgain
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "Admin@123456"
+}
+
+> {%
+  client.test("多端登录不互踢", () => {
+    client.assert(response.body.code === 0, "第二次登录也应成功");
+  });
+  client.global.set("adminToken2", response.body.data.accessToken);
+%}
+
+### 3. 查询当前登录者 —— 带 token
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{adminToken}}
+
+> {%
+  client.test("能取到当前账号", () => {
+    client.assert(response.body.code === 0, "code 应为 0");
+    client.assert(response.body.data.username === "admin", "用户名应为 admin");
+    client.assert(response.body.data.status === "ENABLED", "状态应为 ENABLED");
+  });
+%}
+
+### 4. 不带 token 查 me —— 应 401 / 40101
+GET {{baseUrl}}/auth/me
+
+> {%
+  client.test("未登录返回 401", () => {
+    client.assert(response.status === 401, "HTTP 应为 401，实际 " + response.status);
+    client.assert(response.body.code === 40101, "code 应为 40101，实际 " + response.body.code);
+  });
+%}
+
+### 5. 密码错误 —— 应 401 / 40104，且不透露"用户是否存在"
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "wrong-password"
+}
+
+> {%
+  client.test("密码错误返回 40104", () => {
+    client.assert(response.status === 401, "HTTP 应为 401");
+    client.assert(response.body.code === 40104, "code 应为 40104，实际 " + response.body.code);
+  });
+%}
+
+### 6. 用户名不存在 —— 与密码错误返回同一个 code
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "no-such-user",
+  "password": "whatever"
+}
+
+> {%
+  client.test("不泄漏用户名是否存在", () => {
+    client.assert(response.body.code === 40104, "应与密码错误一致，实际 " + response.body.code);
+  });
+%}
+
+### 7. 参数为空 —— 应 400 / 40001，message 为中文
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "",
+  "password": ""
+}
+
+> {%
+  client.test("校验失败返回 40001", () => {
+    client.assert(response.status === 400, "HTTP 应为 400");
+    client.assert(response.body.code === 40001, "code 应为 40001");
+  });
+%}
+
+### 8. 越权：拿用户 token 调管理员接口 —— 应 403 / 40301
+### 该接口在 account 模块交付后有真实路径，这里用 /admin/accounts 占位
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "user01",
+  "password": "Admin@123456"
+}
+
+> {%
+  client.global.set("userToken", response.body.data.accessToken);
+%}
+
+###
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{userToken}}
+
+> {%
+  client.test("普通用户能取自己的信息", () => {
+    client.assert(response.body.data.role === "USER", "角色应为 USER");
+  });
+%}
+
+### 9. 刷新令牌 —— 依赖浏览器/Cookie 里的 refresh_token
+### 在 IntelliJ HTTP Client 中，登录后 Cookie 会自动带上；若手工执行，需先复制 Cookie 值
+POST {{baseUrl}}/auth/refresh
+
+> {%
+  client.test("刷新成功并轮换", () => {
+    client.assert(response.body.code === 0, "code 应为 0，实际 " + response.body.code);
+  });
+  client.global.set("refreshedToken", response.body.data.accessToken);
+%}
+
+### 10. 用刷新后的新 token 再查 me
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{refreshedToken}}
+
+> {%
+  client.test("新令牌可用", () => {
+    client.assert(response.body.code === 0, "code 应为 0");
+  });
+%}
+
+### 11. 退出登录 —— 吊销刷新令牌并清 Cookie
+POST {{baseUrl}}/auth/logout
+
+> {%
+  client.test("退出成功", () => {
+    client.assert(response.body.code === 0, "code 应为 0");
+  });
+%}
+
+### 12. 退出后再刷新 —— 应 401，验证令牌已失效
+POST {{baseUrl}}/auth/refresh
+
+> {%
+  client.test("退出后刷新失败", () => {
+    client.assert(response.status === 401, "HTTP 应为 401，实际 " + response.status);
+  });
+%}

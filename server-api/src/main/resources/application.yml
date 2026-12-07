@@ -1,0 +1,70 @@
+server:
+  port: 7245
+  shutdown: graceful
+
+spring:
+  application:
+    name: ich-platform
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/ich_platform}
+    username: ${DB_USERNAME:ich}
+    password: ${DB_PASSWORD:ich_dev_pwd}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+
+  jpa:
+    # 表结构只由 Flyway 管；实体与库不一致时启动直接失败，避免"线上少一列"这类事故
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+          batch_size: 50
+        order_inserts: true
+        order_updates: true
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 200MB
+
+  jackson:
+    default-property-inclusion: non_null
+    time-zone: Asia/Shanghai
+
+app:
+  jwt:
+    # 开发默认值仅供本地使用；生产必须通过环境变量注入，见 .codex/开发规范/05-日志与安全.md
+    secret: ${JWT_SECRET:IOTQPwSBAOoNxGh+yASQ8qvrzWUblWw24dx1xaRecM+T5i8uTGbx7pNyR5u4VZi0}
+    access-ttl: PT15M
+    refresh-ttl: P7D
+    issuer: ich-platform
+  cors:
+    allowed-origins: ${CORS_ORIGINS:http://localhost:5173,http://localhost:5174}
+  # 本地 http 下必须 false，否则浏览器拒收 Cookie；生产 https 必须 true
+  cookie-secure: ${COOKIE_SECURE:false}
+  file:
+    storage-path: ${FILE_STORAGE_PATH:./external-resources}
+    public-prefix: /files
+
+springdoc:
+  api-docs:
+    enabled: true
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+
+logging:
+  level:
+    root: info
+    com.example.heritage: debug
