@@ -92,7 +92,7 @@ GET {{baseUrl}}/public/products/{{offShelfId}}
 %}
 
 ### 9 加入购物车
-POST {{baseUrl}}/user/cart
+POST {{baseUrl}}/api/cart
 Authorization: Bearer {{buyerToken}}
 Content-Type: application/json
 
@@ -107,7 +107,7 @@ Content-Type: application/json
 %}
 
 ### 10 修改数量为 2 —— 小计由后端重算
-POST {{baseUrl}}/user/cart/{{cartId}}
+POST {{baseUrl}}/api/cart/{{cartId}}
 Authorization: Bearer {{buyerToken}}
 Content-Type: application/json
 
@@ -123,7 +123,7 @@ Content-Type: application/json
 %}
 
 ### 11 我的地址 —— 取默认地址
-GET {{baseUrl}}/user/addresses
+GET {{baseUrl}}/api/addresses
 Authorization: Bearer {{buyerToken}}
 
 > {%
@@ -134,7 +134,7 @@ Authorization: Bearer {{buyerToken}}
 %}
 
 ### 12 下单 —— 扣库存、清购物车
-POST {{baseUrl}}/user/orders
+POST {{baseUrl}}/api/orders
 Authorization: Bearer {{buyerToken}}
 Content-Type: application/json
 
@@ -152,7 +152,7 @@ Content-Type: application/json
 %}
 
 ### 13 支付
-POST {{baseUrl}}/user/orders/{{orderId}}/pay
+POST {{baseUrl}}/api/orders/{{orderId}}/pay
 Authorization: Bearer {{buyerToken}}
 
 > {%
@@ -163,7 +163,7 @@ Authorization: Bearer {{buyerToken}}
 %}
 
 ### 14 重复支付 —— 409
-POST {{baseUrl}}/user/orders/{{orderId}}/pay
+POST {{baseUrl}}/api/orders/{{orderId}}/pay
 Authorization: Bearer {{buyerToken}}
 
 > {%
@@ -174,7 +174,7 @@ Authorization: Bearer {{buyerToken}}
 %}
 
 ### 15 已支付订单不能取消 —— 409（本期不做退款）
-POST {{baseUrl}}/user/orders/{{orderId}}/cancel
+POST {{baseUrl}}/api/orders/{{orderId}}/cancel
 Authorization: Bearer {{buyerToken}}
 
 > {%
@@ -194,7 +194,7 @@ Authorization: Bearer {{sellerToken}}
 %}
 
 ### 17 未支付的订单不能发货（先建一单验证）
-POST {{baseUrl}}/user/cart
+POST {{baseUrl}}/api/cart
 Authorization: Bearer {{buyerToken}}
 Content-Type: application/json
 
@@ -203,7 +203,7 @@ Content-Type: application/json
 > {% client.global.set("cartId2", response.body.data.id); %}
 
 ### 18 用「另一个传承人的商品」下单（书签属于沈青禾，不是陈守拙）
-POST {{baseUrl}}/user/orders
+POST {{baseUrl}}/api/orders
 Authorization: Bearer {{buyerToken}}
 Content-Type: application/json
 
@@ -243,7 +243,7 @@ Content-Type: application/json
 %}
 
 ### 21 买家取消 —— 库存回补
-POST {{baseUrl}}/user/orders/{{orderId2}}/cancel
+POST {{baseUrl}}/api/orders/{{orderId2}}/cancel
 Authorization: Bearer {{buyerToken}}
 
 > {%
@@ -268,7 +268,7 @@ Content-Type: application/json
 %}
 
 ### 23 确认收货
-POST {{baseUrl}}/user/orders/{{orderId}}/confirm
+POST {{baseUrl}}/api/orders/{{orderId}}/confirm
 Authorization: Bearer {{buyerToken}}
 
 > {%
@@ -279,7 +279,7 @@ Authorization: Bearer {{buyerToken}}
 %}
 
 ### 24 越权查看他人订单 —— 403
-GET {{baseUrl}}/user/orders/{{orderId}}
+GET {{baseUrl}}/api/orders/{{orderId}}
 Authorization: Bearer {{seller2Token}}
 
 > {%

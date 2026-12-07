@@ -39,21 +39,21 @@
 | GET | `/admin/products` | ADMIN | 商品审核队列 | 后台 · 商品审核 |
 | GET | `/admin/products/{id}` | ADMIN | 商品详情（审核视角） | 后台 · 审核详情 |
 | POST | `/admin/products/{id}/audit` | ADMIN | 通过 / 驳回 | 后台 · 审核操作 |
-| GET | `/user/addresses` | 登录 | 我的地址列表（默认地址排第一） | 下单页 · 选择地址；个人中心 |
-| POST | `/user/addresses` | 登录 | 新增地址（第一条自动默认） | 地址表单 |
-| POST | `/user/addresses/{id}` | 登录 | 修改地址 | 地址表单 |
-| POST | `/user/addresses/{id}/delete` | 登录 | 删除地址 | 地址列表 |
-| POST | `/user/addresses/{id}/default` | 登录 | 设为默认地址 | 地址列表 |
-| GET | `/user/cart` | 登录 | 我的购物车（含实时价、库存、可结算标记） | 购物车页 |
-| POST | `/user/cart` | 登录 | 加入购物车（同商品累加） | 商品详情 · 加购 |
-| POST | `/user/cart/{id}` | 登录 | 修改数量 | 购物车 · 数量步进 |
-| POST | `/user/cart/{id}/delete` | 登录 | 移出购物车 | 购物车 · 删除 |
-| POST | `/user/orders` | 登录 | 创建订单（扣库存） | 下单页 · 提交 |
-| GET | `/user/orders` | 登录 | 我的订单分页 | 个人中心 · 我的订单 |
-| GET | `/user/orders/{id}` | 登录 | 我的订单详情 | 订单详情页 |
-| POST | `/user/orders/{id}/pay` | 登录 | 模拟支付 | 订单详情 · 去支付 |
-| POST | `/user/orders/{id}/cancel` | 登录 | 取消订单（回补库存） | 订单详情 · 取消 |
-| POST | `/user/orders/{id}/confirm` | 登录 | 确认收货 | 订单详情 · 确认收货 |
+| GET | `/api/addresses` | 登录 | 我的地址列表（默认地址排第一） | 下单页 · 选择地址；个人中心 |
+| POST | `/api/addresses` | 登录 | 新增地址（第一条自动默认） | 地址表单 |
+| POST | `/api/addresses/{id}` | 登录 | 修改地址 | 地址表单 |
+| POST | `/api/addresses/{id}/delete` | 登录 | 删除地址 | 地址列表 |
+| POST | `/api/addresses/{id}/default` | 登录 | 设为默认地址 | 地址列表 |
+| GET | `/api/cart` | 登录 | 我的购物车（含实时价、库存、可结算标记） | 购物车页 |
+| POST | `/api/cart` | 登录 | 加入购物车（同商品累加） | 商品详情 · 加购 |
+| POST | `/api/cart/{id}` | 登录 | 修改数量 | 购物车 · 数量步进 |
+| POST | `/api/cart/{id}/delete` | 登录 | 移出购物车 | 购物车 · 删除 |
+| POST | `/api/orders` | 登录 | 创建订单（扣库存） | 下单页 · 提交 |
+| GET | `/api/orders` | 登录 | 我的订单分页 | 个人中心 · 我的订单 |
+| GET | `/api/orders/{id}` | 登录 | 我的订单详情 | 订单详情页 |
+| POST | `/api/orders/{id}/pay` | 登录 | 模拟支付 | 订单详情 · 去支付 |
+| POST | `/api/orders/{id}/cancel` | 登录 | 取消订单（回补库存） | 订单详情 · 取消 |
+| POST | `/api/orders/{id}/confirm` | 登录 | 确认收货 | 订单详情 · 确认收货 |
 | GET | `/inheritor/orders` | INHERITOR | 卖出的订单分页 | 工作台 · 订单管理 |
 | GET | `/inheritor/orders/{id}` | INHERITOR | 卖家视角订单详情（含收货信息） | 工作台 · 打包发货 |
 | POST | `/inheritor/orders/{id}/ship` | INHERITOR | 发货（仅已支付） | 工作台 · 发货 |
@@ -255,7 +255,7 @@ Content-Type: application/json
 ### 3.5 加入购物车 / 购物车列表
 
 ```http
-POST {{baseUrl}}/user/cart
+POST {{baseUrl}}/api/cart
 Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
@@ -291,7 +291,7 @@ Content-Type: application/json
 { "code": 40903, "message": "库存不足，当前仅剩 3 件", "traceId": "3d967e022239" }
 ```
 
-购物车列表 `GET /user/cart` 是一个数组，不是分页：
+购物车列表 `GET /api/cart` 是一个数组，不是分页：
 
 ```json
 {
@@ -328,7 +328,7 @@ Content-Type: application/json
 ### 3.6 收货地址
 
 ```http
-GET {{baseUrl}}/user/addresses
+GET {{baseUrl}}/api/addresses
 Authorization: Bearer {{accessToken}}
 ```
 
@@ -354,7 +354,7 @@ Authorization: Bearer {{accessToken}}
 > `phone` 返回原值，**不做脱敏**：卖家要靠它联系买家、打印面单，脱敏会让交易链路断掉。
 > 演示数据里的号码是 `13800000000` 这类假号码，不要当成真实用户信息处理。
 
-新增地址 `POST /user/addresses`：
+新增地址 `POST /api/addresses`：
 
 ```json
 {
@@ -374,7 +374,7 @@ Authorization: Bearer {{accessToken}}
 ### 3.7 创建订单（核心）
 
 ```http
-POST {{baseUrl}}/user/orders
+POST {{baseUrl}}/api/orders
 Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
@@ -441,7 +441,7 @@ Content-Type: application/json
 ### 3.8 支付 / 取消 / 确认收货
 
 ```http
-POST {{baseUrl}}/user/orders/1/pay
+POST {{baseUrl}}/api/orders/1/pay
 Authorization: Bearer {{accessToken}}
 ```
 
@@ -529,7 +529,7 @@ Content-Type: application/json
 
 ### 3.10 订单列表（三种视角）
 
-用户 `GET /user/orders?size=3`：
+用户 `GET /api/orders?size=3`：
 
 ```json
 {
@@ -627,7 +627,7 @@ PENDING_PAYMENT ────┤
 
 ### 归属与权限
 
-- 所有 `/user/**` 接口只认当前登录者，路径里**没有账号 ID 参数**，不存在"忘校验"的可能
+- 所有 `/api/**` 接口只认当前登录者，路径里**没有账号 ID 参数**，不存在"忘校验"的可能
 - `/inheritor/**` 的资源按 `inheritor_profile.id` 归属校验：他人商品或订单 → `403 / 40302`
 - `/admin/**` 只允许 `ADMIN`
 - 越权实测：第二用户查他人订单 → `403 只能查看自己的订单`；另一传承人给别人的订单发货 → `403 只能操作自己的订单`

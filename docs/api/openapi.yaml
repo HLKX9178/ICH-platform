@@ -11,368 +11,18 @@ info:
     name: ICH Platform
   version: v0.1
 servers:
-- url: http://localhost:52177
+- url: http://localhost:51414
   description: Generated server url
 security:
 - bearerAuth: []
 paths:
-  /user/signups/{id}/cancel:
-    post:
-      tags:
-      - 我的报名
-      summary: 取消报名
-      description: 已签到的报名不能取消；取消后名额自动释放
-      operationId: cancel
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ResultSignupVO"
-  /user/orders:
-    get:
-      tags:
-      - 我的订单
-      summary: 我的订单分页
-      description: 可按状态筛选；按下单时间倒序
-      operationId: page
-      parameters:
-      - name: status
-        in: query
-        required: false
-        schema:
-          type: string
-          enum:
-          - PENDING_PAYMENT
-          - PAID
-          - SHIPPED
-          - COMPLETED
-          - CANCELLED
-      - name: page
-        in: query
-        required: false
-        schema:
-          type: integer
-          format: int32
-          default: 1
-      - name: size
-        in: query
-        required: false
-        schema:
-          type: integer
-          format: int32
-          default: 10
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ResultPageResultOrderListVO"
-    post:
-      tags:
-      - 我的订单
-      summary: 创建订单
-      description: 按购物车条目下单；价格与总额由后端重算，跨传承人会要求分开下单
-      operationId: create
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/OrderCreateDTO"
-        required: true
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ResultOrderDetailVO"
-  /user/orders/{id}/pay:
-    post:
-      tags:
-      - 我的订单
-      summary: 模拟支付
-      description: 仅待支付且未超时可支付
-      operationId: pay
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ResultOrderDetailVO"
-  /user/orders/{id}/confirm:
-    post:
-      tags:
-      - 我的订单
-      summary: 确认收货
-      description: 仅已发货可确认
-      operationId: confirm
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ResultOrderDetailVO"
-  /user/orders/{id}/cancel:
-    post:
-      tags:
-      - 我的订单
-      summary: 取消订单
-      description: 仅待支付可取消；取消后库存回补
-      operationId: cancel_1
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ResultOrderDetailVO"
-  /user/cart:
-    get:
-      tags:
-      - 购物车
-      summary: 我的购物车
-      description: 含商品实时价格、库存与可结算标记
-      operationId: list
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ResultListCartItemVO"
-    post:
-      tags:
-      - 购物车
-      summary: 加入购物车
-      description: 同一商品重复加入时累加数量，并校验库存上限 99
-      operationId: add
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CartAddDTO"
-        required: true
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ResultCartItemVO"
-  /user/cart/{id}:
-    post:
-      tags:
-      - 购物车
-      summary: 修改数量
-      description: 只接受 1–99；要删除请用删除接口
-      operationId: update
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CartQuantityDTO"
-        required: true
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ResultCartItemVO"
-  /user/cart/{id}/delete:
-    post:
-      tags:
-      - 购物车
-      summary: 移出购物车
-      operationId: remove
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ResultVoid"
-  /user/addresses:
-    get:
-      tags:
-      - 收货地址
-      summary: 我的地址列表
-      description: 默认地址排第一
-      operationId: list_1
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ResultListAddressVO"
-    post:
-      tags:
-      - 收货地址
-      summary: 新增地址
-      description: 第一条地址自动设为默认
-      operationId: create_1
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/AddressSaveDTO"
-        required: true
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ResultAddressVO"
-  /user/addresses/{id}:
-    post:
-      tags:
-      - 收货地址
-      summary: 修改地址
-      operationId: update_1
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/AddressSaveDTO"
-        required: true
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ResultAddressVO"
-  /user/addresses/{id}/delete:
-    post:
-      tags:
-      - 收货地址
-      summary: 删除地址
-      description: 删除默认地址后不会自动指定新的默认
-      operationId: delete
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ResultVoid"
-  /user/addresses/{id}/default:
-    post:
-      tags:
-      - 收货地址
-      summary: 设为默认地址
-      description: 会把该账号其他地址的默认标记清掉
-      operationId: setDefault
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ResultAddressVO"
-  /user/activities/{id}/signup:
-    post:
-      tags:
-      - 我的报名
-      summary: 报名活动
-      description: 报名窗口内、名额未满、未重复报名
-      operationId: signup
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/SignupDTO"
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ResultSignupVO"
   /inheritor/works:
     get:
       tags:
       - 我的作品
       summary: 我的作品分页
       description: 含待审与驳回；可按状态、项目筛选
-      operationId: page_4
+      operationId: page_3
       parameters:
       - name: auditStatus
         in: query
@@ -415,7 +65,7 @@ paths:
       - 我的作品
       summary: 新增作品
       description: 初始状态 PENDING，档案未通过审核时不允许发布
-      operationId: create_2
+      operationId: create
       requestBody:
         content:
           application/json:
@@ -435,7 +85,7 @@ paths:
       - 我的作品
       summary: 我的作品详情
       description: 含未通过审核的作品，供作者看驳回原因
-      operationId: detail_4
+      operationId: detail_3
       parameters:
       - name: id
         in: path
@@ -455,7 +105,7 @@ paths:
       - 我的作品
       summary: 修改作品
       description: 修改后状态退回 PENDING，需重新审核
-      operationId: update_2
+      operationId: update
       parameters:
       - name: id
         in: path
@@ -536,7 +186,7 @@ paths:
       - 我的作品
       summary: 删除作品
       description: 图集与热点由数据库级联清理
-      operationId: delete_1
+      operationId: delete
       parameters:
       - name: id
         in: path
@@ -591,7 +241,7 @@ paths:
       - 传承人档案
       summary: 更新我的传承人档案
       description: 已通过的档案被修改后会退回待审核，上一轮审核意见清空
-      operationId: update_3
+      operationId: update_1
       requestBody:
         content:
           application/json:
@@ -611,7 +261,7 @@ paths:
       - 我的商品
       summary: 我的商品分页
       description: 含待审/驳回/已下架；可按状态筛选
-      operationId: page_5
+      operationId: page_4
       parameters:
       - name: auditStatus
         in: query
@@ -648,7 +298,7 @@ paths:
       - 我的商品
       summary: 新增商品
       description: 初始状态 PENDING 且未上架；档案未通过审核时不允许新增
-      operationId: create_3
+      operationId: create_1
       requestBody:
         content:
           application/json:
@@ -667,7 +317,7 @@ paths:
       tags:
       - 我的商品
       summary: 我的商品详情
-      operationId: detail_5
+      operationId: detail_4
       parameters:
       - name: id
         in: path
@@ -687,7 +337,7 @@ paths:
       - 我的商品
       summary: 修改商品
       description: 标题/封面/详情/价格变化时退回 PENDING 并自动下架；仅改库存不触发重审
-      operationId: update_4
+      operationId: update_2
       parameters:
       - name: id
         in: path
@@ -768,7 +418,7 @@ paths:
       - 我的商品
       summary: 删除商品
       description: 已有订单记录时不允许删除，请改为下架
-      operationId: delete_2
+      operationId: delete_1
       parameters:
       - name: id
         in: path
@@ -816,7 +466,7 @@ paths:
       - 我的活动
       summary: 我的活动分页
       description: 含待审/驳回；可按审核状态筛选
-      operationId: page_7
+      operationId: page_6
       parameters:
       - name: auditStatus
         in: query
@@ -853,7 +503,7 @@ paths:
       - 我的活动
       summary: 发布活动
       description: 档案通过审核后才能发布；初始状态待审核
-      operationId: create_4
+      operationId: create_2
       requestBody:
         content:
           application/json:
@@ -872,7 +522,7 @@ paths:
       tags:
       - 我的活动
       summary: 我的活动详情
-      operationId: detail_7
+      operationId: detail_6
       parameters:
       - name: id
         in: path
@@ -892,7 +542,7 @@ paths:
       - 我的活动
       summary: 修改活动
       description: 已通过的活动修改后退回待审核
-      operationId: update_5
+      operationId: update_3
       parameters:
       - name: id
         in: path
@@ -919,7 +569,7 @@ paths:
       - 我的活动
       summary: 删除活动
       description: 已有人报名时不允许删除
-      operationId: delete_3
+      operationId: delete_2
       parameters:
       - name: id
         in: path
@@ -1034,6 +684,149 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ResultLoginVO"
+  /api/signups/{id}/cancel:
+    post:
+      tags:
+      - 我的报名
+      summary: 取消报名
+      description: 已签到的报名不能取消；取消后名额自动释放
+      operationId: cancel
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultSignupVO"
+  /api/orders:
+    get:
+      tags:
+      - 我的订单
+      summary: 我的订单分页
+      description: 可按状态筛选；按下单时间倒序
+      operationId: page_7
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - PENDING_PAYMENT
+          - PAID
+          - SHIPPED
+          - COMPLETED
+          - CANCELLED
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 10
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultPageResultOrderListVO"
+    post:
+      tags:
+      - 我的订单
+      summary: 创建订单
+      description: 按购物车条目下单；价格与总额由后端重算，跨传承人会要求分开下单
+      operationId: create_3
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderCreateDTO"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultOrderDetailVO"
+  /api/orders/{id}/pay:
+    post:
+      tags:
+      - 我的订单
+      summary: 模拟支付
+      description: 仅待支付且未超时可支付
+      operationId: pay
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultOrderDetailVO"
+  /api/orders/{id}/confirm:
+    post:
+      tags:
+      - 我的订单
+      summary: 确认收货
+      description: 仅已发货可确认
+      operationId: confirm
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultOrderDetailVO"
+  /api/orders/{id}/cancel:
+    post:
+      tags:
+      - 我的订单
+      summary: 取消订单
+      description: 仅待支付可取消；取消后库存回补
+      operationId: cancel_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultOrderDetailVO"
   /api/follows:
     get:
       tags:
@@ -1067,7 +860,7 @@ paths:
       - 我的关注
       summary: 关注传承人
       description: 传承人须已通过审核；不能关注自己；重复关注返回 40905
-      operationId: add_1
+      operationId: add
       requestBody:
         content:
           application/json:
@@ -1087,7 +880,7 @@ paths:
       - 我的关注
       summary: 取消关注
       description: 只能取消自己的关注
-      operationId: remove_1
+      operationId: remove
       parameters:
       - name: id
         in: path
@@ -1148,7 +941,7 @@ paths:
       - 我的收藏
       summary: 收藏
       description: 对象必须存在且公开；重复收藏返回 40905
-      operationId: add_2
+      operationId: add_1
       requestBody:
         content:
           application/json:
@@ -1168,7 +961,7 @@ paths:
       - 我的收藏
       summary: 取消收藏
       description: 只能取消自己的收藏
-      operationId: remove_2
+      operationId: remove_1
       parameters:
       - name: id
         in: path
@@ -1189,7 +982,7 @@ paths:
       - 我的评论
       summary: 发表评论
       description: 只支持一级评论；商品不支持评论；必须登录
-      operationId: add_3
+      operationId: add_2
       requestBody:
         content:
           application/json:
@@ -1209,6 +1002,86 @@ paths:
       - 我的评论
       summary: 删除自己的评论
       description: 硬删除；别人的评论返回 40302
+      operationId: remove_2
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultVoid"
+  /api/cart:
+    get:
+      tags:
+      - 购物车
+      summary: 我的购物车
+      description: 含商品实时价格、库存与可结算标记
+      operationId: list
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultListCartItemVO"
+    post:
+      tags:
+      - 购物车
+      summary: 加入购物车
+      description: 同一商品重复加入时累加数量，并校验库存上限 99
+      operationId: add_3
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CartAddDTO"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultCartItemVO"
+  /api/cart/{id}:
+    post:
+      tags:
+      - 购物车
+      summary: 修改数量
+      description: 只接受 1–99；要删除请用删除接口
+      operationId: update_4
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CartQuantityDTO"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultCartItemVO"
+  /api/cart/{id}/delete:
+    post:
+      tags:
+      - 购物车
+      summary: 移出购物车
       operationId: remove_3
       parameters:
       - name: id
@@ -1331,6 +1204,133 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ResultInteger"
+  /api/addresses:
+    get:
+      tags:
+      - 收货地址
+      summary: 我的地址列表
+      description: 默认地址排第一
+      operationId: list_1
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultListAddressVO"
+    post:
+      tags:
+      - 收货地址
+      summary: 新增地址
+      description: 第一条地址自动设为默认
+      operationId: create_4
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddressSaveDTO"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultAddressVO"
+  /api/addresses/{id}:
+    post:
+      tags:
+      - 收货地址
+      summary: 修改地址
+      operationId: update_5
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddressSaveDTO"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultAddressVO"
+  /api/addresses/{id}/delete:
+    post:
+      tags:
+      - 收货地址
+      summary: 删除地址
+      description: 删除默认地址后不会自动指定新的默认
+      operationId: delete_3
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultVoid"
+  /api/addresses/{id}/default:
+    post:
+      tags:
+      - 收货地址
+      summary: 设为默认地址
+      description: 会把该账号其他地址的默认标记清掉
+      operationId: setDefault
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultAddressVO"
+  /api/activities/{id}/signup:
+    post:
+      tags:
+      - 我的报名
+      summary: 报名活动
+      description: 报名窗口内、名额未满、未重复报名
+      operationId: signup
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignupDTO"
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultSignupVO"
   /admin/works/{id}/audit:
     post:
       tags:
@@ -2159,71 +2159,13 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ResultVoid"
-  /user/signups:
-    get:
-      tags:
-      - 我的报名
-      summary: 我的报名分页
-      description: 可按状态筛选；已取消的记录保留可查
-      operationId: mySignups
-      parameters:
-      - name: status
-        in: query
-        required: false
-        schema:
-          type: string
-          enum:
-          - SIGNED_UP
-          - CANCELLED
-          - CHECKED_IN
-      - name: page
-        in: query
-        required: false
-        schema:
-          type: integer
-          format: int32
-          default: 1
-      - name: size
-        in: query
-        required: false
-        schema:
-          type: integer
-          format: int32
-          default: 10
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ResultPageResultSignupVO"
-  /user/orders/{id}:
-    get:
-      tags:
-      - 我的订单
-      summary: 订单详情
-      operationId: detail
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ResultOrderDetailVO"
   /public/works:
     get:
       tags:
       - 作品（公开）
       summary: 作品分页列表
       description: 只返回已通过审核的作品；代表作排前
-      operationId: page_1
+      operationId: page
       parameters:
       - name: projectId
         in: query
@@ -2264,7 +2206,7 @@ paths:
       - 作品（公开）
       summary: 作品详情
       description: 含图集与热点；累加浏览量，未通过审核返回 404
-      operationId: detail_1
+      operationId: detail
       parameters:
       - name: id
         in: path
@@ -2285,7 +2227,7 @@ paths:
       - 商品（公开）
       summary: 商品分页列表
       description: sort 支持 NEWEST（默认）/ SALES / PRICE_ASC / PRICE_DESC；非法值按默认处理
-      operationId: page_2
+      operationId: page_1
       parameters:
       - name: projectId
         in: query
@@ -2348,7 +2290,7 @@ paths:
       - 商品（公开）
       summary: 商品详情
       description: 含图集、工艺说明、文化寓意；未上架或未通过审核返回 404
-      operationId: detail_2
+      operationId: detail_1
       parameters:
       - name: id
         in: path
@@ -2369,7 +2311,7 @@ paths:
       - 传承人（公开）
       summary: 传承人分页列表
       description: 只返回已通过审核的传承人；支持姓名/流派关键字与领域码筛选
-      operationId: page_3
+      operationId: page_2
       parameters:
       - name: keyword
         in: query
@@ -2408,7 +2350,7 @@ paths:
       - 传承人（公开）
       summary: 传承人详情
       description: 含档案、已发布项目、代表作与一层师承；未通过审核返回 404
-      operationId: detail_3
+      operationId: detail_2
       parameters:
       - name: id
         in: path
@@ -2840,7 +2782,7 @@ paths:
       - 我的订单（卖家）
       summary: 卖出的订单分页
       description: 可按状态筛选；按下单时间倒序
-      operationId: page_6
+      operationId: page_5
       parameters:
       - name: status
         in: query
@@ -2880,7 +2822,7 @@ paths:
       - 我的订单（卖家）
       summary: 订单详情（卖家视角）
       description: 含收货人与明细，用于打包发货
-      operationId: detail_6
+      operationId: detail_5
       parameters:
       - name: id
         in: path
@@ -2967,6 +2909,64 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ResultMeVO"
+  /api/signups:
+    get:
+      tags:
+      - 我的报名
+      summary: 我的报名分页
+      description: 可按状态筛选；已取消的记录保留可查
+      operationId: mySignups
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - SIGNED_UP
+          - CANCELLED
+          - CHECKED_IN
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 10
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultPageResultSignupVO"
+  /api/orders/{id}:
+    get:
+      tags:
+      - 我的订单
+      summary: 订单详情
+      operationId: detail_7
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultOrderDetailVO"
   /api/follows/state:
     get:
       tags:
@@ -3455,493 +3455,6 @@ paths:
                 $ref: "#/components/schemas/ResultPageResultAccountListVO"
 components:
   schemas:
-    ResultSignupVO:
-      type: object
-      properties:
-        code:
-          type: integer
-          format: int32
-        message:
-          type: string
-        data:
-          $ref: "#/components/schemas/SignupVO"
-        traceId:
-          type: string
-    SignupVO:
-      type: object
-      properties:
-        id:
-          type: integer
-          description: 报名 ID
-          format: int64
-          example: 1
-        activityId:
-          type: integer
-          description: 活动 ID
-          format: int64
-          example: 1
-        activityTitle:
-          type: string
-          description: 活动标题
-          example: 苏绣双面绣体验课 · 平江路
-        activityStartTime:
-          type: string
-          description: 活动开始时间
-          format: date-time
-        signupNo:
-          type: string
-          description: 报名号，现场核验用
-          example: SU20261207000001
-        status:
-          type: string
-          description: 状态
-          example: SIGNED_UP
-          enum:
-          - SIGNED_UP
-          - CANCELLED
-          - CHECKED_IN
-        statusLabel:
-          type: string
-          description: 状态中文
-          example: 已报名
-        accountId:
-          type: integer
-          description: 报名人账号 ID
-          format: int64
-          example: 3
-        accountName:
-          type: string
-          description: 报名人显示名（昵称 > 用户名）
-          example: 演示用户
-        phone:
-          type: string
-          description: 联系电话；仅名单场景有值
-          example: "13800000000"
-        remark:
-          type: string
-          description: 备注
-        checkedInAt:
-          type: string
-          description: 签到时间；未签到为 null
-          format: date-time
-        createdAt:
-          type: string
-          description: 报名时间
-          format: date-time
-          example: 2026-12-07T18:00:00+08:00
-      description: 报名记录
-    OrderCreateDTO:
-      required:
-      - addressId
-      - cartItemIds
-      type: object
-      properties:
-        addressId:
-          type: integer
-          description: 收货地址 ID
-          format: int64
-          example: 1
-        cartItemIds:
-          maxItems: 50
-          minItems: 0
-          type: array
-          description: 购物车条目 ID 列表
-          example:
-          - 1
-          - 2
-          items:
-            type: integer
-            description: 购物车条目 ID 列表
-            format: int64
-        remark:
-          maxLength: 200
-          minLength: 0
-          type: string
-          description: 买家留言
-          example: 请用礼盒包装
-      description: 创建订单
-    InheritorBriefVO:
-      type: object
-      properties:
-        id:
-          type: integer
-          description: 传承人档案 ID
-          format: int64
-          example: 1
-        realName:
-          type: string
-          description: 真实姓名
-          example: 陈守拙
-        styleSchool:
-          type: string
-          description: 流派
-          example: 苏绣·平针
-        avatar:
-          type: string
-          description: 头像
-      description: 传承人摘要
-    OrderDetailVO:
-      type: object
-      properties:
-        id:
-          type: integer
-          description: 订单 ID
-          format: int64
-          example: 1
-        orderNo:
-          type: string
-          description: 订单号
-          example: ORD202612071845301234
-        status:
-          type: string
-          description: 状态
-          example: PENDING_PAYMENT
-          enum:
-          - PENDING_PAYMENT
-          - PAID
-          - SHIPPED
-          - COMPLETED
-          - CANCELLED
-        statusLabel:
-          type: string
-          description: 状态中文
-          example: 待支付
-        totalAmount:
-          type: number
-          description: 订单总额
-          example: 536.0
-        itemCount:
-          type: integer
-          description: 商品总件数
-          format: int32
-          example: 2
-        inheritor:
-          $ref: "#/components/schemas/InheritorBriefVO"
-        receiverName:
-          type: string
-          description: 收货人
-          example: 张三
-        receiverPhone:
-          type: string
-          description: 联系电话
-          example: "13800000000"
-        regionText:
-          type: string
-          description: 地区文本
-          example: 浙江省 杭州市 西湖区
-        receiverAddress:
-          type: string
-          description: 详细地址
-          example: 文三路 100 号 3 幢 501
-        remark:
-          type: string
-          description: 买家留言
-        items:
-          type: array
-          description: 明细
-          items:
-            $ref: "#/components/schemas/OrderItemVO"
-        expireAt:
-          type: string
-          description: 支付截止时间
-          format: date-time
-          example: 2026-12-07T19:15:30+08:00
-        paidAt:
-          type: string
-          description: 支付时间
-          format: date-time
-        shippedAt:
-          type: string
-          description: 发货时间
-          format: date-time
-        completedAt:
-          type: string
-          description: 完成时间
-          format: date-time
-        cancelledAt:
-          type: string
-          description: 取消时间
-          format: date-time
-        cancelReason:
-          type: string
-          description: 取消原因
-          example: 超时未支付
-        trackingNo:
-          type: string
-          description: 运单号
-        createdAt:
-          type: string
-          description: 下单时间
-          format: date-time
-          example: 2026-12-07T18:45:30+08:00
-      description: 订单详情
-    OrderItemVO:
-      type: object
-      properties:
-        id:
-          type: integer
-          description: 明细 ID
-          format: int64
-          example: 1
-        productId:
-          type: integer
-          description: 商品 ID
-          format: int64
-          example: 1
-        productName:
-          type: string
-          description: 下单时的商品名
-          example: 苏绣·缠枝莲团扇
-        productCover:
-          type: string
-          description: 下单时的封面
-        price:
-          type: number
-          description: 下单时的单价
-          example: 268.0
-        quantity:
-          type: integer
-          description: 数量
-          format: int32
-          example: 2
-        subtotal:
-          type: number
-          description: 小计
-          example: 536.0
-      description: 订单明细项
-    ResultOrderDetailVO:
-      type: object
-      properties:
-        code:
-          type: integer
-          format: int32
-        message:
-          type: string
-        data:
-          $ref: "#/components/schemas/OrderDetailVO"
-        traceId:
-          type: string
-    CartAddDTO:
-      required:
-      - productId
-      - quantity
-      type: object
-      properties:
-        productId:
-          type: integer
-          description: 商品 ID
-          format: int64
-          example: 1
-        quantity:
-          maximum: 99
-          minimum: 1
-          type: integer
-          description: 数量
-          format: int32
-          example: 2
-      description: 加入购物车
-    CartItemVO:
-      type: object
-      properties:
-        id:
-          type: integer
-          description: 条目 ID
-          format: int64
-          example: 1
-        productId:
-          type: integer
-          description: 商品 ID
-          format: int64
-          example: 1
-        productName:
-          type: string
-          description: 商品名称
-          example: 苏绣·缠枝莲团扇
-        productCover:
-          type: string
-          description: 商品封面
-        price:
-          type: number
-          description: 当前单价
-          example: 268.0
-        stock:
-          type: integer
-          description: 当前库存
-          format: int32
-          example: 12
-        quantity:
-          type: integer
-          description: 数量
-          format: int32
-          example: 2
-        subtotal:
-          type: number
-          description: 小计
-          example: 536.0
-        inheritorId:
-          type: integer
-          description: 作者档案 ID
-          format: int64
-          example: 1
-        inheritorName:
-          type: string
-          description: 作者姓名
-          example: 陈守拙
-        auditStatus:
-          type: string
-          description: 审核状态
-          example: PASSED
-          enum:
-          - PENDING
-          - PASSED
-          - REJECTED
-        onShelf:
-          type: boolean
-          description: 是否上架
-          example: true
-        valid:
-          type: boolean
-          description: 是否可结算
-          example: true
-        invalidReason:
-          type: string
-          description: 不可结算的原因
-          example: 库存不足
-      description: 购物车条目
-    ResultCartItemVO:
-      type: object
-      properties:
-        code:
-          type: integer
-          format: int32
-        message:
-          type: string
-        data:
-          $ref: "#/components/schemas/CartItemVO"
-        traceId:
-          type: string
-    CartQuantityDTO:
-      required:
-      - quantity
-      type: object
-      properties:
-        quantity:
-          maximum: 99
-          minimum: 1
-          type: integer
-          description: 数量
-          format: int32
-          example: 3
-      description: 修改购物车数量
-    ResultVoid:
-      type: object
-      properties:
-        code:
-          type: integer
-          format: int32
-        message:
-          type: string
-        data:
-          type: object
-        traceId:
-          type: string
-    AddressSaveDTO:
-      required:
-      - detail
-      - phone
-      - receiverName
-      - regionText
-      type: object
-      properties:
-        receiverName:
-          maxLength: 50
-          minLength: 0
-          type: string
-          description: 收货人
-          example: 张三
-        phone:
-          pattern: "^[0-9+\\- ]{6,20}$"
-          type: string
-          description: 联系电话
-          example: "13800000000"
-        regionCode:
-          maxLength: 20
-          minLength: 0
-          type: string
-          description: 地区编码
-          example: "330100"
-        regionText:
-          maxLength: 100
-          minLength: 0
-          type: string
-          description: 地区文本
-          example: 浙江省 杭州市 西湖区
-        detail:
-          maxLength: 200
-          minLength: 0
-          type: string
-          description: 详细地址
-          example: 文三路 100 号 3 幢 501
-        isDefault:
-          type: boolean
-          description: 是否设为默认地址
-          example: true
-      description: 收货地址保存
-    AddressVO:
-      type: object
-      properties:
-        id:
-          type: integer
-          description: 地址 ID
-          format: int64
-          example: 1
-        receiverName:
-          type: string
-          description: 收货人
-          example: 张三
-        phone:
-          type: string
-          description: 联系电话
-          example: "13800000000"
-        regionCode:
-          type: string
-          description: 地区编码
-          example: "330100"
-        regionText:
-          type: string
-          description: 地区文本
-          example: 浙江省 杭州市 西湖区
-        detail:
-          type: string
-          description: 详细地址
-          example: 文三路 100 号 3 幢 501
-        isDefault:
-          type: boolean
-          description: 是否默认
-          example: true
-      description: 收货地址
-    ResultAddressVO:
-      type: object
-      properties:
-        code:
-          type: integer
-          format: int32
-        message:
-          type: string
-        data:
-          $ref: "#/components/schemas/AddressVO"
-        traceId:
-          type: string
-    SignupDTO:
-      type: object
-      properties:
-        remark:
-          maxLength: 200
-          minLength: 0
-          type: string
-          description: 备注，如饮食禁忌、随行人数
-          example: 希望安排靠窗位置
-      description: 报名活动
     WorkSaveDTO:
       required:
       - title
@@ -3980,6 +3493,26 @@ components:
           description: 是否代表作；设为 true 时会自动取消该传承人原有的代表作
           example: true
       description: 作品保存
+    InheritorBriefVO:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: 传承人档案 ID
+          format: int64
+          example: 1
+        realName:
+          type: string
+          description: 真实姓名
+          example: 陈守拙
+        styleSchool:
+          type: string
+          description: 流派
+          example: 苏绣·平针
+        avatar:
+          type: string
+          description: 头像
+      description: 传承人摘要
     ResultWorkDetailVO:
       type: object
       properties:
@@ -4190,6 +3723,93 @@ components:
             $ref: "#/components/schemas/WorkHotspotVO"
         traceId:
           type: string
+    ResultVoid:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          type: object
+        traceId:
+          type: string
+    ResultSignupVO:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/SignupVO"
+        traceId:
+          type: string
+    SignupVO:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: 报名 ID
+          format: int64
+          example: 1
+        activityId:
+          type: integer
+          description: 活动 ID
+          format: int64
+          example: 1
+        activityTitle:
+          type: string
+          description: 活动标题
+          example: 苏绣双面绣体验课 · 平江路
+        activityStartTime:
+          type: string
+          description: 活动开始时间
+          format: date-time
+        signupNo:
+          type: string
+          description: 报名号，现场核验用
+          example: SU20261207000001
+        status:
+          type: string
+          description: 状态
+          example: SIGNED_UP
+          enum:
+          - SIGNED_UP
+          - CANCELLED
+          - CHECKED_IN
+        statusLabel:
+          type: string
+          description: 状态中文
+          example: 已报名
+        accountId:
+          type: integer
+          description: 报名人账号 ID
+          format: int64
+          example: 3
+        accountName:
+          type: string
+          description: 报名人显示名（昵称 > 用户名）
+          example: 演示用户
+        phone:
+          type: string
+          description: 联系电话；仅名单场景有值
+          example: "13800000000"
+        remark:
+          type: string
+          description: 备注
+        checkedInAt:
+          type: string
+          description: 签到时间；未签到为 null
+          format: date-time
+        createdAt:
+          type: string
+          description: 报名时间
+          format: date-time
+          example: 2026-12-07T18:00:00+08:00
+      description: 报名记录
     InheritorProfileUpdateDTO:
       required:
       - realName
@@ -4602,6 +4222,147 @@ components:
           description: 运单号，可不填
           example: SF1234567890
       description: 订单发货
+    OrderDetailVO:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: 订单 ID
+          format: int64
+          example: 1
+        orderNo:
+          type: string
+          description: 订单号
+          example: ORD202612071845301234
+        status:
+          type: string
+          description: 状态
+          example: PENDING_PAYMENT
+          enum:
+          - PENDING_PAYMENT
+          - PAID
+          - SHIPPED
+          - COMPLETED
+          - CANCELLED
+        statusLabel:
+          type: string
+          description: 状态中文
+          example: 待支付
+        totalAmount:
+          type: number
+          description: 订单总额
+          example: 536.0
+        itemCount:
+          type: integer
+          description: 商品总件数
+          format: int32
+          example: 2
+        inheritor:
+          $ref: "#/components/schemas/InheritorBriefVO"
+        receiverName:
+          type: string
+          description: 收货人
+          example: 张三
+        receiverPhone:
+          type: string
+          description: 联系电话
+          example: "13800000000"
+        regionText:
+          type: string
+          description: 地区文本
+          example: 浙江省 杭州市 西湖区
+        receiverAddress:
+          type: string
+          description: 详细地址
+          example: 文三路 100 号 3 幢 501
+        remark:
+          type: string
+          description: 买家留言
+        items:
+          type: array
+          description: 明细
+          items:
+            $ref: "#/components/schemas/OrderItemVO"
+        expireAt:
+          type: string
+          description: 支付截止时间
+          format: date-time
+          example: 2026-12-07T19:15:30+08:00
+        paidAt:
+          type: string
+          description: 支付时间
+          format: date-time
+        shippedAt:
+          type: string
+          description: 发货时间
+          format: date-time
+        completedAt:
+          type: string
+          description: 完成时间
+          format: date-time
+        cancelledAt:
+          type: string
+          description: 取消时间
+          format: date-time
+        cancelReason:
+          type: string
+          description: 取消原因
+          example: 超时未支付
+        trackingNo:
+          type: string
+          description: 运单号
+        createdAt:
+          type: string
+          description: 下单时间
+          format: date-time
+          example: 2026-12-07T18:45:30+08:00
+      description: 订单详情
+    OrderItemVO:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: 明细 ID
+          format: int64
+          example: 1
+        productId:
+          type: integer
+          description: 商品 ID
+          format: int64
+          example: 1
+        productName:
+          type: string
+          description: 下单时的商品名
+          example: 苏绣·缠枝莲团扇
+        productCover:
+          type: string
+          description: 下单时的封面
+        price:
+          type: number
+          description: 下单时的单价
+          example: 268.0
+        quantity:
+          type: integer
+          description: 数量
+          format: int32
+          example: 2
+        subtotal:
+          type: number
+          description: 小计
+          example: 536.0
+      description: 订单明细项
+    ResultOrderDetailVO:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/OrderDetailVO"
+        traceId:
+          type: string
     ActivitySaveDTO:
       required:
       - capacity
@@ -5038,6 +4799,36 @@ components:
           description: 密码
           example: Admin@123456
       description: 登录入参
+    OrderCreateDTO:
+      required:
+      - addressId
+      - cartItemIds
+      type: object
+      properties:
+        addressId:
+          type: integer
+          description: 收货地址 ID
+          format: int64
+          example: 1
+        cartItemIds:
+          maxItems: 50
+          minItems: 0
+          type: array
+          description: 购物车条目 ID 列表
+          example:
+          - 1
+          - 2
+          items:
+            type: integer
+            description: 购物车条目 ID 列表
+            format: int64
+        remark:
+          maxLength: 200
+          minLength: 0
+          type: string
+          description: 买家留言
+          example: 请用礼盒包装
+      description: 创建订单
     FollowDTO:
       required:
       - inheritorId
@@ -5287,6 +5078,118 @@ components:
           $ref: "#/components/schemas/CommentVO"
         traceId:
           type: string
+    CartAddDTO:
+      required:
+      - productId
+      - quantity
+      type: object
+      properties:
+        productId:
+          type: integer
+          description: 商品 ID
+          format: int64
+          example: 1
+        quantity:
+          maximum: 99
+          minimum: 1
+          type: integer
+          description: 数量
+          format: int32
+          example: 2
+      description: 加入购物车
+    CartItemVO:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: 条目 ID
+          format: int64
+          example: 1
+        productId:
+          type: integer
+          description: 商品 ID
+          format: int64
+          example: 1
+        productName:
+          type: string
+          description: 商品名称
+          example: 苏绣·缠枝莲团扇
+        productCover:
+          type: string
+          description: 商品封面
+        price:
+          type: number
+          description: 当前单价
+          example: 268.0
+        stock:
+          type: integer
+          description: 当前库存
+          format: int32
+          example: 12
+        quantity:
+          type: integer
+          description: 数量
+          format: int32
+          example: 2
+        subtotal:
+          type: number
+          description: 小计
+          example: 536.0
+        inheritorId:
+          type: integer
+          description: 作者档案 ID
+          format: int64
+          example: 1
+        inheritorName:
+          type: string
+          description: 作者姓名
+          example: 陈守拙
+        auditStatus:
+          type: string
+          description: 审核状态
+          example: PASSED
+          enum:
+          - PENDING
+          - PASSED
+          - REJECTED
+        onShelf:
+          type: boolean
+          description: 是否上架
+          example: true
+        valid:
+          type: boolean
+          description: 是否可结算
+          example: true
+        invalidReason:
+          type: string
+          description: 不可结算的原因
+          example: 库存不足
+      description: 购物车条目
+    ResultCartItemVO:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/CartItemVO"
+        traceId:
+          type: string
+    CartQuantityDTO:
+      required:
+      - quantity
+      type: object
+      properties:
+        quantity:
+          maximum: 99
+          minimum: 1
+          type: integer
+          description: 数量
+          format: int32
+          example: 3
+      description: 修改购物车数量
     BrowseHistoryVO:
       type: object
       properties:
@@ -5362,6 +5265,103 @@ components:
           format: int32
         traceId:
           type: string
+    AddressSaveDTO:
+      required:
+      - detail
+      - phone
+      - receiverName
+      - regionText
+      type: object
+      properties:
+        receiverName:
+          maxLength: 50
+          minLength: 0
+          type: string
+          description: 收货人
+          example: 张三
+        phone:
+          pattern: "^[0-9+\\- ]{6,20}$"
+          type: string
+          description: 联系电话
+          example: "13800000000"
+        regionCode:
+          maxLength: 20
+          minLength: 0
+          type: string
+          description: 地区编码
+          example: "330100"
+        regionText:
+          maxLength: 100
+          minLength: 0
+          type: string
+          description: 地区文本
+          example: 浙江省 杭州市 西湖区
+        detail:
+          maxLength: 200
+          minLength: 0
+          type: string
+          description: 详细地址
+          example: 文三路 100 号 3 幢 501
+        isDefault:
+          type: boolean
+          description: 是否设为默认地址
+          example: true
+      description: 收货地址保存
+    AddressVO:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: 地址 ID
+          format: int64
+          example: 1
+        receiverName:
+          type: string
+          description: 收货人
+          example: 张三
+        phone:
+          type: string
+          description: 联系电话
+          example: "13800000000"
+        regionCode:
+          type: string
+          description: 地区编码
+          example: "330100"
+        regionText:
+          type: string
+          description: 地区文本
+          example: 浙江省 杭州市 西湖区
+        detail:
+          type: string
+          description: 详细地址
+          example: 文三路 100 号 3 幢 501
+        isDefault:
+          type: boolean
+          description: 是否默认
+          example: true
+      description: 收货地址
+    ResultAddressVO:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/AddressVO"
+        traceId:
+          type: string
+    SignupDTO:
+      type: object
+      properties:
+        remark:
+          maxLength: 200
+          minLength: 0
+          type: string
+          description: 备注，如饮食禁忌、随行人数
+          example: 希望安排靠窗位置
+      description: 报名活动
     WorkAuditDTO:
       required:
       - auditStatus
@@ -6203,152 +6203,6 @@ components:
           description: 新密码，8–20 位且含字母与数字
           example: NewPass@2026
       description: 修改密码
-    PageResultSignupVO:
-      type: object
-      properties:
-        records:
-          type: array
-          items:
-            $ref: "#/components/schemas/SignupVO"
-        total:
-          type: integer
-          format: int64
-        page:
-          type: integer
-          format: int32
-        size:
-          type: integer
-          format: int32
-    ResultPageResultSignupVO:
-      type: object
-      properties:
-        code:
-          type: integer
-          format: int32
-        message:
-          type: string
-        data:
-          $ref: "#/components/schemas/PageResultSignupVO"
-        traceId:
-          type: string
-    OrderListVO:
-      type: object
-      properties:
-        id:
-          type: integer
-          description: 订单 ID
-          format: int64
-          example: 1
-        orderNo:
-          type: string
-          description: 订单号
-          example: ORD202612071845301234
-        status:
-          type: string
-          description: 状态
-          example: PENDING_PAYMENT
-          enum:
-          - PENDING_PAYMENT
-          - PAID
-          - SHIPPED
-          - COMPLETED
-          - CANCELLED
-        statusLabel:
-          type: string
-          description: 状态中文
-          example: 待支付
-        totalAmount:
-          type: number
-          description: 订单总额
-          example: 536.0
-        itemCount:
-          type: integer
-          description: 商品总件数
-          format: int32
-          example: 2
-        inheritorId:
-          type: integer
-          description: 卖家档案 ID
-          format: int64
-          example: 1
-        inheritorName:
-          type: string
-          description: 卖家姓名
-          example: 陈守拙
-        firstProductName:
-          type: string
-          description: 第一件商品名称
-          example: 苏绣·缠枝莲团扇
-        firstProductCover:
-          type: string
-          description: 第一件商品封面
-        createdAt:
-          type: string
-          description: 下单时间
-          format: date-time
-          example: 2026-12-07T18:45:30+08:00
-        expireAt:
-          type: string
-          description: 支付截止时间
-          format: date-time
-          example: 2026-12-07T19:15:30+08:00
-      description: 订单列表项
-    PageResultOrderListVO:
-      type: object
-      properties:
-        records:
-          type: array
-          items:
-            $ref: "#/components/schemas/OrderListVO"
-        total:
-          type: integer
-          format: int64
-        page:
-          type: integer
-          format: int32
-        size:
-          type: integer
-          format: int32
-    ResultPageResultOrderListVO:
-      type: object
-      properties:
-        code:
-          type: integer
-          format: int32
-        message:
-          type: string
-        data:
-          $ref: "#/components/schemas/PageResultOrderListVO"
-        traceId:
-          type: string
-    ResultListCartItemVO:
-      type: object
-      properties:
-        code:
-          type: integer
-          format: int32
-        message:
-          type: string
-        data:
-          type: array
-          items:
-            $ref: "#/components/schemas/CartItemVO"
-        traceId:
-          type: string
-    ResultListAddressVO:
-      type: object
-      properties:
-        code:
-          type: integer
-          format: int32
-        message:
-          type: string
-        data:
-          type: array
-          items:
-            $ref: "#/components/schemas/AddressVO"
-        traceId:
-          type: string
     PageResultWorkListVO:
       type: object
       properties:
@@ -7151,6 +7005,124 @@ components:
           $ref: "#/components/schemas/PageResultActivityListVO"
         traceId:
           type: string
+    OrderListVO:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: 订单 ID
+          format: int64
+          example: 1
+        orderNo:
+          type: string
+          description: 订单号
+          example: ORD202612071845301234
+        status:
+          type: string
+          description: 状态
+          example: PENDING_PAYMENT
+          enum:
+          - PENDING_PAYMENT
+          - PAID
+          - SHIPPED
+          - COMPLETED
+          - CANCELLED
+        statusLabel:
+          type: string
+          description: 状态中文
+          example: 待支付
+        totalAmount:
+          type: number
+          description: 订单总额
+          example: 536.0
+        itemCount:
+          type: integer
+          description: 商品总件数
+          format: int32
+          example: 2
+        inheritorId:
+          type: integer
+          description: 卖家档案 ID
+          format: int64
+          example: 1
+        inheritorName:
+          type: string
+          description: 卖家姓名
+          example: 陈守拙
+        firstProductName:
+          type: string
+          description: 第一件商品名称
+          example: 苏绣·缠枝莲团扇
+        firstProductCover:
+          type: string
+          description: 第一件商品封面
+        createdAt:
+          type: string
+          description: 下单时间
+          format: date-time
+          example: 2026-12-07T18:45:30+08:00
+        expireAt:
+          type: string
+          description: 支付截止时间
+          format: date-time
+          example: 2026-12-07T19:15:30+08:00
+      description: 订单列表项
+    PageResultOrderListVO:
+      type: object
+      properties:
+        records:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderListVO"
+        total:
+          type: integer
+          format: int64
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+    ResultPageResultOrderListVO:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/PageResultOrderListVO"
+        traceId:
+          type: string
+    PageResultSignupVO:
+      type: object
+      properties:
+        records:
+          type: array
+          items:
+            $ref: "#/components/schemas/SignupVO"
+        total:
+          type: integer
+          format: int64
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+    ResultPageResultSignupVO:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/PageResultSignupVO"
+        traceId:
+          type: string
     MeVO:
       type: object
       properties:
@@ -7277,6 +7249,20 @@ components:
           $ref: "#/components/schemas/PageResultFavoriteVO"
         traceId:
           type: string
+    ResultListCartItemVO:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/CartItemVO"
+        traceId:
+          type: string
     PageResultBrowseHistoryVO:
       type: object
       properties:
@@ -7303,6 +7289,20 @@ components:
           type: string
         data:
           $ref: "#/components/schemas/PageResultBrowseHistoryVO"
+        traceId:
+          type: string
+    ResultListAddressVO:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/AddressVO"
         traceId:
           type: string
     PageResultLineageRelationVO:

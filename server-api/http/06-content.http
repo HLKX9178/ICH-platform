@@ -227,7 +227,7 @@ GET {{baseUrl}}/public/activities/{{activityId}}
 %}
 
 ### 23 买家报名
-POST {{baseUrl}}/user/activities/{{activityId}}/signup
+POST {{baseUrl}}/api/activities/{{activityId}}/signup
 Authorization: Bearer {{buyerToken}}
 Content-Type: application/json
 
@@ -242,7 +242,7 @@ Content-Type: application/json
 %}
 
 ### 24 重复报名 —— 40904
-POST {{baseUrl}}/user/activities/{{activityId}}/signup
+POST {{baseUrl}}/api/activities/{{activityId}}/signup
 Authorization: Bearer {{buyerToken}}
 Content-Type: application/json
 
@@ -302,7 +302,7 @@ Authorization: Bearer {{sellerToken}}
 %}
 
 ### 29 取消报名 —— 名额回补
-POST {{baseUrl}}/user/signups/{{signupId}}/cancel
+POST {{baseUrl}}/api/signups/{{signupId}}/cancel
 Authorization: Bearer {{buyerToken}}
 
 > {% client.assert(response.body.data.status === "CANCELLED", "应变为已取消"); %}
@@ -318,7 +318,7 @@ GET {{baseUrl}}/public/activities/{{activityId}}
 %}
 
 ### 31 重新报名 —— 复用同一条记录
-POST {{baseUrl}}/user/activities/{{activityId}}/signup
+POST {{baseUrl}}/api/activities/{{activityId}}/signup
 Authorization: Bearer {{buyerToken}}
 Content-Type: application/json
 
@@ -333,7 +333,7 @@ Content-Type: application/json
 %}
 
 ### 32 我的报名
-GET {{baseUrl}}/user/signups?size=20
+GET {{baseUrl}}/api/signups?size=20
 Authorization: Bearer {{buyerToken}}
 
 > {%

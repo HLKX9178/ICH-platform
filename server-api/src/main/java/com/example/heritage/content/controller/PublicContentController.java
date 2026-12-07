@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * <p>活动详情会"顺带"识别登录身份：带了 token 就返回 `mySignup`，
  * 没带就为 null。因此这两个接口在 {@code /public/**} 下放行，
- * 而不是再提供一份 {@code /user/activities/{id}} 的重复接口。</p>
+ * 而不是再提供一份 {@code /api/activities/{id}} 的重复接口。</p>
  */
 @Tag(name = "资讯与活动（公开）")
 @RestController

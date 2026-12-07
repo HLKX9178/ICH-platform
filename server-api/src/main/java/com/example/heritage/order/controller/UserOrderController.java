@@ -27,7 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @Tag(name = "我的订单")
 @RestController
-@RequestMapping("/user/orders")
+@RequestMapping("/api/orders")
 @RequiredArgsConstructor
 public class UserOrderController {
 

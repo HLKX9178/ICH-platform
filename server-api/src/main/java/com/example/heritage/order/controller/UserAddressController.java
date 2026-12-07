@@ -22,7 +22,7 @@ import java.util.List;
  */
 @Tag(name = "收货地址")
 @RestController
-@RequestMapping("/user/addresses")
+@RequestMapping("/api/addresses")
 @RequiredArgsConstructor
 public class UserAddressController {
 

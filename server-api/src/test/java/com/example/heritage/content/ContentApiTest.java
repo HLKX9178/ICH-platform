@@ -189,16 +189,16 @@ class ContentApiTest extends ApiTestSupport {
         long activityId = createActivity(sellerToken, "单名额活动" + runId, 1, 7);
         approve(activityId);
 
-        assertThat(post("/user/activities/" + activityId + "/signup", buyerToken, Map.of("remark", "靠窗"))
+        assertThat(post("/api/activities/" + activityId + "/signup", buyerToken, Map.of("remark", "靠窗"))
                 .getStatusCode().value()).isEqualTo(200);
         assertThat(activityRepository.findById(activityId).orElseThrow().getSignupCount()).isEqualTo(1);
 
-        ResponseEntity<Map> duplicate = post("/user/activities/" + activityId + "/signup", buyerToken, Map.of());
+        ResponseEntity<Map> duplicate = post("/api/activities/" + activityId + "/signup", buyerToken, Map.of());
         assertThat(duplicate.getStatusCode().value()).isEqualTo(409);
         assertThat(duplicate.getBody().get("code")).isEqualTo(40904);
 
         String other = registerBuyer();
-        ResponseEntity<Map> full = post("/user/activities/" + activityId + "/signup", other, Map.of());
+        ResponseEntity<Map> full = post("/api/activities/" + activityId + "/signup", other, Map.of());
         assertThat(full.getStatusCode().value()).isEqualTo(409);
         assertThat(full.getBody().get("message")).isEqualTo("名额已满");
         assertThat(activityRepository.findById(activityId).orElseThrow().getSignupCount()).isEqualTo(1);
@@ -210,15 +210,15 @@ class ContentApiTest extends ApiTestSupport {
         long activityId = createActivity(sellerToken, "取消活动" + runId, 3, 7);
         approve(activityId);
 
-        long signupId = longOf(dataOf(post("/user/activities/" + activityId + "/signup", buyerToken, Map.of())), "id");
+        long signupId = longOf(dataOf(post("/api/activities/" + activityId + "/signup", buyerToken, Map.of())), "id");
         assertThat(activityRepository.findById(activityId).orElseThrow().getSignupCount()).isEqualTo(1);
 
-        ResponseEntity<Map> cancel = post("/user/signups/" + signupId + "/cancel", buyerToken, null);
+        ResponseEntity<Map> cancel = post("/api/signups/" + signupId + "/cancel", buyerToken, null);
         assertThat(dataOf(cancel).get("status")).isEqualTo("CANCELLED");
         assertThat(activityRepository.findById(activityId).orElseThrow().getSignupCount()).isZero();
 
         // 复用同一条记录重新报名，不插新行
-        ResponseEntity<Map> again = post("/user/activities/" + activityId + "/signup", buyerToken, Map.of());
+        ResponseEntity<Map> again = post("/api/activities/" + activityId + "/signup", buyerToken, Map.of());
         assertThat(again.getStatusCode().value()).isEqualTo(200);
         assertThat(longOf(dataOf(again), "id")).isEqualTo(signupId);
         assertThat(activityRepository.findById(activityId).orElseThrow().getSignupCount()).isEqualTo(1);
@@ -230,7 +230,7 @@ class ContentApiTest extends ApiTestSupport {
         long activityId = createActivity(sellerToken, "过期活动" + runId, 5, -5);
         approve(activityId);
 
-        ResponseEntity<Map> response = post("/user/activities/" + activityId + "/signup", buyerToken, Map.of());
+        ResponseEntity<Map> response = post("/api/activities/" + activityId + "/signup", buyerToken, Map.of());
         assertThat(response.getStatusCode().value()).isEqualTo(409);
         assertThat(response.getBody().get("message")).isEqualTo("报名已截止");
     }
@@ -240,7 +240,7 @@ class ContentApiTest extends ApiTestSupport {
     void shouldRestrictSignupListToOwner() {
         long activityId = createActivity(sellerToken, "名单活动" + runId, 3, 7);
         approve(activityId);
-        long signupId = longOf(dataOf(post("/user/activities/" + activityId + "/signup", buyerToken, Map.of())), "id");
+        long signupId = longOf(dataOf(post("/api/activities/" + activityId + "/signup", buyerToken, Map.of())), "id");
 
         List<Map<String, Object>> list = recordsOf(
                 get("/inheritor/activities/" + activityId + "/signups", sellerToken));
@@ -261,7 +261,7 @@ class ContentApiTest extends ApiTestSupport {
     void shouldRejectCheckInOutsideWindow() {
         long futureId = createActivity(sellerToken, "未开始活动" + runId, 3, 7);
         approve(futureId);
-        long signupId = longOf(dataOf(post("/user/activities/" + futureId + "/signup", buyerToken, Map.of())), "id");
+        long signupId = longOf(dataOf(post("/api/activities/" + futureId + "/signup", buyerToken, Map.of())), "id");
 
         ResponseEntity<Map> early = post("/inheritor/signups/" + signupId + "/checkin", sellerToken, null);
         assertThat(early.getStatusCode().value()).isEqualTo(409);
@@ -300,9 +300,9 @@ class ContentApiTest extends ApiTestSupport {
 
         long activityId = createActivity(sellerToken, "名额收缩" + runId, 3, 7);
         approve(activityId);
-        post("/user/activities/" + activityId + "/signup", buyerToken, Map.of());
+        post("/api/activities/" + activityId + "/signup", buyerToken, Map.of());
         // 两个人报名后再把名额收缩到 1，才算"小于已报名人数"
-        post("/user/activities/" + activityId + "/signup", registerBuyer(), Map.of());
+        post("/api/activities/" + activityId + "/signup", registerBuyer(), Map.of());
 
         Map<String, Object> shrink = activityBody("名额收缩" + runId, 1, 7);
         ResponseEntity<Map> conflict = post("/inheritor/activities/" + activityId, sellerToken, shrink);

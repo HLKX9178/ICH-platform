@@ -44,9 +44,9 @@
 | POST | `/inheritor/activities/{id}/delete` | INHERITOR | 删除活动（有人报名则拒绝） | 工作台 · 活动管理 |
 | GET | `/inheritor/activities/{id}/signups` | INHERITOR | 报名名单 | 工作台 · 报名名单 |
 | POST | `/inheritor/signups/{id}/checkin` | INHERITOR | 现场签到 | 工作台 · 签到核验 |
-| POST | `/user/activities/{id}/signup` | 登录 | 报名活动 | 活动详情 · 立即报名 |
-| GET | `/user/signups` | 登录 | 我的报名 | 个人中心 · 我的报名 |
-| POST | `/user/signups/{id}/cancel` | 登录 | 取消报名 | 个人中心 · 我的报名 |
+| POST | `/api/activities/{id}/signup` | 登录 | 报名活动 | 活动详情 · 立即报名 |
+| GET | `/api/signups` | 登录 | 我的报名 | 个人中心 · 我的报名 |
+| POST | `/api/signups/{id}/cancel` | 登录 | 取消报名 | 个人中心 · 我的报名 |
 | GET | `/admin/activities` | ADMIN | 活动审核队列 | 后台 · 活动审核 |
 | GET | `/admin/activities/{id}` | ADMIN | 活动详情（审核用） | 后台 · 审核详情 |
 | POST | `/admin/activities/{id}/audit` | ADMIN | 通过 / 驳回 | 后台 · 审核操作 |
@@ -411,7 +411,7 @@ Content-Type: application/json
 ### 3.7 报名
 
 ```http
-POST {{baseUrl}}/user/activities/4/signup
+POST {{baseUrl}}/api/activities/4/signup
 Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
@@ -540,7 +540,7 @@ Authorization: Bearer {{inheritorToken}}
 ### 3.10 我的报名
 
 ```http
-GET {{baseUrl}}/user/signups?size=5
+GET {{baseUrl}}/api/signups?size=5
 Authorization: Bearer {{accessToken}}
 ```
 

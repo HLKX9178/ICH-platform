@@ -26,7 +26,7 @@ import java.util.List;
  */
 @Tag(name = "购物车")
 @RestController
-@RequestMapping("/user/cart")
+@RequestMapping("/api/cart")
 @RequiredArgsConstructor
 public class UserCartController {
 
