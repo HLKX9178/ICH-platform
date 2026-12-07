@@ -55,6 +55,11 @@ app:
   file:
     storage-path: ${FILE_STORAGE_PATH:./external-resources}
     public-prefix: /files
+  order:
+    # 支付截止（分钟）：演示自动取消时可改成 1
+    timeout-minutes: ${ORDER_TIMEOUT_MINUTES:30}
+    # 超时扫描间隔（毫秒）
+    sweep-interval-ms: ${ORDER_SWEEP_INTERVAL_MS:60000}
 
 springdoc:
   api-docs:

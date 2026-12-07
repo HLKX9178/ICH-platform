@@ -1,0 +1,375 @@
+### 商城模块 · 按顺序执行
+### 依赖 00-env.http 的 baseUrl；种子数据含 5 件商品（3 件在售、1 件待审、1 件已通过未上架）+ user01 的默认地址
+### 会改动种子库存，重跑时库存已减少属正常；商品用名称反查 ID，不写死主键
+
+@baseUrl = http://localhost:7245
+
+### 1 管理员登录
+# @name loginAdmin5
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "username": "admin", "password": "Admin@123456" }
+
+> {% client.global.set("adminToken", response.body.data.accessToken); %}
+
+### 2 买家登录（user01 自带默认地址）
+# @name loginBuyer
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "username": "user01", "password": "Admin@123456" }
+
+> {% client.global.set("buyerToken", response.body.data.accessToken); %}
+
+### 3 卖家登录（inheritor01）
+# @name loginSeller
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "username": "inheritor01", "password": "Admin@123456" }
+
+> {% client.global.set("sellerToken", response.body.data.accessToken); %}
+
+### 4 另一个卖家（inheritor02 = 沈青禾，书签的卖家；用于跨店与越权）
+# @name loginSeller2
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "username": "inheritor02", "password": "Admin@123456" }
+
+> {% client.global.set("seller2Token", response.body.data.accessToken); %}
+
+### 5 前台商品列表 —— 只含已通过且已上架
+GET {{baseUrl}}/public/products?size=50
+
+> {%
+  const items = response.body.data.records;
+  client.test("前台只卖审核通过且上架的商品", () => {
+    items.forEach(p => {
+      client.assert(p.auditStatus === "PASSED", p.name + " 未通过审核不应出现");
+      client.assert(p.onShelf === true, p.name + " 未上架不应出现");
+    });
+  });
+  const fan = items.find(p => p.name === "苏绣·缠枝莲团扇");
+  const bookmark = items.find(p => p.name === "平针绣·荷花 书签");
+  client.assert(fan, "种子商品缺失：团扇");
+  client.global.set("fanId", fan.id);
+  client.global.set("bookmarkId", bookmark.id);
+%}
+
+### 6 商品详情 —— 图集、工艺、寓意齐全
+GET {{baseUrl}}/public/products/{{fanId}}
+
+> {%
+  client.test("详情字段完整", () => {
+    client.assert(response.body.data.images.length >= 2, "应有图集");
+    client.assert(response.body.data.craft.length > 0, "应有工艺说明");
+    client.assert(response.body.data.meaning.includes("缠枝莲"), "应有文化寓意");
+    client.assert(response.body.data.inheritor.realName === "陈守拙", "应带作者");
+  });
+%}
+
+### 7 已通过但未上架的商品 —— 前台 404
+GET {{baseUrl}}/admin/products?size=50&keyword=云纹
+Authorization: Bearer {{adminToken}}
+
+> {%
+  const item = response.body.data.records.find(p => p.name === "苏绣·云纹 手帕");
+  client.assert(item, "种子商品缺失：云纹手帕");
+  client.assert(item.auditStatus === "PASSED" && item.onShelf === false, "该商品应为已通过未上架");
+  client.global.set("offShelfId", item.id);
+%}
+
+### 8 未上架商品的前台详情 —— 404
+GET {{baseUrl}}/public/products/{{offShelfId}}
+
+> {%
+  client.test("未上架不可见", () => {
+    client.assert(response.status === 404, "应返回 404");
+    client.assert(response.body.code === 40401, "code 应为 40401");
+  });
+%}
+
+### 9 加入购物车
+POST {{baseUrl}}/user/cart
+Authorization: Bearer {{buyerToken}}
+Content-Type: application/json
+
+{ "productId": {{fanId}}, "quantity": 1 }
+
+> {%
+  client.test("加入成功", () => {
+    client.assert(response.body.code === 0, "应成功");
+    client.assert(response.body.data.valid === true, "应为可结算");
+  });
+  client.global.set("cartId", response.body.data.id);
+%}
+
+### 10 修改数量为 2 —— 小计由后端重算
+POST {{baseUrl}}/user/cart/{{cartId}}
+Authorization: Bearer {{buyerToken}}
+Content-Type: application/json
+
+{ "quantity": 2 }
+
+> {%
+  client.test("小计正确", () => {
+    const d = response.body.data;
+    client.assert(d.quantity === 2, "数量应为 2");
+    client.assert(d.subtotal === d.price * 2, "小计应等于单价×数量");
+  });
+  client.global.set("expectedTotal", response.body.data.subtotal);
+%}
+
+### 11 我的地址 —— 取默认地址
+GET {{baseUrl}}/user/addresses
+Authorization: Bearer {{buyerToken}}
+
+> {%
+  const list = response.body.data;
+  const def = list.find(a => a.isDefault === true) || list[0];
+  client.assert(def, "应至少有 1 个地址");
+  client.global.set("addressId", def.id);
+%}
+
+### 12 下单 —— 扣库存、清购物车
+POST {{baseUrl}}/user/orders
+Authorization: Bearer {{buyerToken}}
+Content-Type: application/json
+
+{ "addressId": {{addressId}}, "cartItemIds": [{{cartId}}], "remark": "测试集下单" }
+
+> {%
+  client.test("订单创建", () => {
+    const d = response.body.data;
+    client.assert(d.status === "PENDING_PAYMENT", "初始应为待支付");
+    client.assert(d.totalAmount === Number(client.global.get("expectedTotal")), "总额应与购物车小计一致");
+    client.assert(d.items.length === 1, "应有 1 条明细");
+    client.assert(d.expireAt !== null, "应有支付截止时间");
+  });
+  client.global.set("orderId", response.body.data.id);
+%}
+
+### 13 支付
+POST {{baseUrl}}/user/orders/{{orderId}}/pay
+Authorization: Bearer {{buyerToken}}
+
+> {%
+  client.test("支付成功", () => {
+    client.assert(response.body.data.status === "PAID", "状态应为 PAID");
+    client.assert(response.body.data.paidAt !== null, "应记录支付时间");
+  });
+%}
+
+### 14 重复支付 —— 409
+POST {{baseUrl}}/user/orders/{{orderId}}/pay
+Authorization: Bearer {{buyerToken}}
+
+> {%
+  client.test("不能重复支付", () => {
+    client.assert(response.status === 409, "应返回 409");
+    client.assert(response.body.code === 40901, "code 应为 40901");
+  });
+%}
+
+### 15 已支付订单不能取消 —— 409（本期不做退款）
+POST {{baseUrl}}/user/orders/{{orderId}}/cancel
+Authorization: Bearer {{buyerToken}}
+
+> {%
+  client.test("已支付不可取消", () => client.assert(response.status === 409, "应返回 409"));
+%}
+
+### 16 卖家视角 —— 能看到这笔订单
+GET {{baseUrl}}/inheritor/orders?size=20
+Authorization: Bearer {{sellerToken}}
+
+> {%
+  client.test("卖家能看到订单", () => {
+    const ids = response.body.data.records.map(o => o.id);
+    client.assert(ids.includes(Number(client.global.get("orderId"))), "应包含刚支付的订单");
+    client.assert(response.body.data.records[0].inheritorName === "陈守拙", "应带卖家姓名");
+  });
+%}
+
+### 17 未支付的订单不能发货（先建一单验证）
+POST {{baseUrl}}/user/cart
+Authorization: Bearer {{buyerToken}}
+Content-Type: application/json
+
+{ "productId": {{bookmarkId}}, "quantity": 1 }
+
+> {% client.global.set("cartId2", response.body.data.id); %}
+
+### 18 用「另一个传承人的商品」下单（书签属于沈青禾，不是陈守拙）
+POST {{baseUrl}}/user/orders
+Authorization: Bearer {{buyerToken}}
+Content-Type: application/json
+
+{ "addressId": {{addressId}}, "cartItemIds": [{{cartId2}}] }
+
+> {%
+  client.assert(response.body.code === 0, "下单应成功");
+  client.global.set("orderId2", response.body.data.id);
+%}
+
+### 19 非卖家发货 —— 403（陈守拙发沈青禾的单）
+POST {{baseUrl}}/inheritor/orders/{{orderId2}}/ship
+Authorization: Bearer {{sellerToken}}
+Content-Type: application/json
+
+{ "trackingNo": "SF0001" }
+
+> {%
+  client.test("只能给自己卖的订单发货", () => {
+    client.assert(response.status === 403, "应返回 403");
+    client.assert(response.body.code === 40302, "code 应为 40302");
+  });
+%}
+
+### 20 卖家本人发未支付订单 —— 409（状态不对，不是权限问题）
+POST {{baseUrl}}/inheritor/orders/{{orderId2}}/ship
+Authorization: Bearer {{seller2Token}}
+Content-Type: application/json
+
+{ "trackingNo": "SF0002" }
+
+> {%
+  client.test("未支付不能发货", () => {
+    client.assert(response.status === 409, "应返回 409");
+    client.assert(response.body.code === 40901, "code 应为 40901");
+  });
+%}
+
+### 21 买家取消 —— 库存回补
+POST {{baseUrl}}/user/orders/{{orderId2}}/cancel
+Authorization: Bearer {{buyerToken}}
+
+> {%
+  client.test("取消成功", () => {
+    client.assert(response.body.data.status === "CANCELLED", "状态应为 CANCELLED");
+    client.assert(response.body.data.cancelReason === "用户取消", "应记录取消原因");
+  });
+%}
+
+### 22 卖家发货（第一单，已支付）
+POST {{baseUrl}}/inheritor/orders/{{orderId}}/ship
+Authorization: Bearer {{sellerToken}}
+Content-Type: application/json
+
+{ "trackingNo": "SF1234567890" }
+
+> {%
+  client.test("发货成功", () => {
+    client.assert(response.body.data.status === "SHIPPED", "状态应为 SHIPPED");
+    client.assert(response.body.data.trackingNo === "SF1234567890", "应记录运单号");
+  });
+%}
+
+### 23 确认收货
+POST {{baseUrl}}/user/orders/{{orderId}}/confirm
+Authorization: Bearer {{buyerToken}}
+
+> {%
+  client.test("完成订单", () => {
+    client.assert(response.body.data.status === "COMPLETED", "状态应为 COMPLETED");
+    client.assert(response.body.data.completedAt !== null, "应记录完成时间");
+  });
+%}
+
+### 24 越权查看他人订单 —— 403
+GET {{baseUrl}}/user/orders/{{orderId}}
+Authorization: Bearer {{seller2Token}}
+
+> {%
+  client.test("不能看他人订单", () => {
+    client.assert(response.status === 403, "应返回 403");
+    client.assert(response.body.code === 40302, "code 应为 40302");
+  });
+%}
+
+### 25 后台订单列表
+GET {{baseUrl}}/admin/orders?size=20
+Authorization: Bearer {{adminToken}}
+
+> {%
+  client.test("管理员可见全部订单", () => {
+    client.assert(response.body.data.total > 0, "应有订单");
+  });
+%}
+
+### 26 新建商品（用来验证改价重审，最后删除）
+POST {{baseUrl}}/inheritor/products
+Authorization: Bearer {{sellerToken}}
+Content-Type: application/json
+
+{
+  "name": "测试商品{{$timestamp}}",
+  "category": "CRAFT",
+  "cover": "/files/demo/test-product.jpg",
+  "summary": "测试集创建",
+  "price": 100.00,
+  "stock": 5
+}
+
+> {%
+  client.assert(response.body.data.auditStatus === "PENDING", "新商品应为待审核");
+  client.global.set("tmpProductId", response.body.data.id);
+  client.global.set("tmpProductName", response.body.data.name);
+%}
+
+### 27 审核通过
+POST {{baseUrl}}/admin/products/{{tmpProductId}}/audit
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "auditStatus": "PASSED" }
+
+> {% client.assert(response.body.data.auditStatus === "PASSED", "应通过"); %}
+
+### 28 上架
+POST {{baseUrl}}/inheritor/products/{{tmpProductId}}/shelf
+Authorization: Bearer {{sellerToken}}
+Content-Type: application/json
+
+{ "onShelf": true }
+
+> {% client.assert(response.body.code === 0, "应上架成功"); %}
+
+### 29 改价 —— 退回待审并自动下架
+POST {{baseUrl}}/inheritor/products/{{tmpProductId}}
+Authorization: Bearer {{sellerToken}}
+Content-Type: application/json
+
+{
+  "name": "{{tmpProductName}}",
+  "category": "CRAFT",
+  "cover": "/files/demo/test-product.jpg",
+  "price": 120.00,
+  "stock": 5
+}
+
+> {%
+  client.test("关键内容变更需重审", () => {
+    client.assert(response.body.data.auditStatus === "PENDING", "应退回待审核");
+    client.assert(response.body.data.onShelf === false, "应自动下架");
+  });
+%}
+
+### 30 删除测试商品（无订单，可删）
+POST {{baseUrl}}/inheritor/products/{{tmpProductId}}/delete
+Authorization: Bearer {{sellerToken}}
+
+> {% client.assert(response.body.code === 0, "应删除成功"); %}
+
+### 31 有订单的商品不能删除 —— 409
+POST {{baseUrl}}/inheritor/products/{{fanId}}/delete
+Authorization: Bearer {{sellerToken}}
+
+> {%
+  client.test("有订单改为下架", () => {
+    client.assert(response.status === 409, "应返回 409");
+    client.assert(response.body.message.includes("下架"), "应提示改为下架");
+  });
+%}
