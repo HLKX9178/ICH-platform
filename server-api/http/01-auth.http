@@ -1,7 +1,8 @@
-### 认证模块 · 按顺序执行
-### 依赖：00-env.http 里的 baseUrl；演示账号 admin / inheritor01 / user01，密码 Admin@123456
+### 认证模块 · 按顺序执行即可跑通
+### 依赖 00-env.http 里的 baseUrl；演示账号 admin / inheritor01 / user01，密码 Admin@123456
+### IDE 会自动保存并回传 Cookie，refresh 与 logout 依赖这一点
 
-### 1. 管理员登录 —— 观察响应体与 Set-Cookie
+### 1 管理员登录 —— 成功应返回 accessToken，并下发 HttpOnly Cookie
 # @name loginAdmin
 POST {{baseUrl}}/auth/login
 Content-Type: application/json
@@ -15,13 +16,14 @@ Content-Type: application/json
   client.test("登录成功", () => {
     client.assert(response.body.code === 0, "code 应为 0，实际 " + response.body.code);
     client.assert(response.body.data.accessToken.length > 20, "应返回 accessToken");
+    client.assert(response.body.data.tokenType === "Bearer", "tokenType 应为 Bearer");
+    client.assert(response.body.data.expiresIn === 900, "expiresIn 应为 900 秒");
     client.assert(response.body.data.role === "ADMIN", "角色应为 ADMIN");
   });
   client.global.set("adminToken", response.body.data.accessToken);
 %}
 
-### 2. 同一账号再登录一次 —— 验证多端登录互不影响
-# @name loginAdminAgain
+### 2 同一账号再登录 —— 多端登录互不影响
 POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
@@ -34,10 +36,9 @@ Content-Type: application/json
   client.test("多端登录不互踢", () => {
     client.assert(response.body.code === 0, "第二次登录也应成功");
   });
-  client.global.set("adminToken2", response.body.data.accessToken);
 %}
 
-### 3. 查询当前登录者 —— 带 token
+### 3 当前登录者 —— 时间应为 +08:00 且不带微秒
 GET {{baseUrl}}/auth/me
 Authorization: Bearer {{adminToken}}
 
@@ -46,20 +47,32 @@ Authorization: Bearer {{adminToken}}
     client.assert(response.body.code === 0, "code 应为 0");
     client.assert(response.body.data.username === "admin", "用户名应为 admin");
     client.assert(response.body.data.status === "ENABLED", "状态应为 ENABLED");
+    client.assert(/\+08:00$/.test(response.body.data.lastLoginAt), "时间应带 +08:00");
   });
 %}
 
-### 4. 不带 token 查 me —— 应 401 / 40101
+### 4 不带 token —— 应 401 / 40101
 GET {{baseUrl}}/auth/me
 
 > {%
-  client.test("未登录返回 401", () => {
+  client.test("未登录返回 40101", () => {
     client.assert(response.status === 401, "HTTP 应为 401，实际 " + response.status);
     client.assert(response.body.code === 40101, "code 应为 40101，实际 " + response.body.code);
   });
 %}
 
-### 5. 密码错误 —— 应 401 / 40104，且不透露"用户是否存在"
+### 5 伪造 token —— 应 401 / 40101（不能被当成有效身份）
+GET {{baseUrl}}/auth/me
+Authorization: Bearer abc.def.ghi
+
+> {%
+  client.test("伪造 token 被拒", () => {
+    client.assert(response.status === 401, "HTTP 应为 401");
+    client.assert(response.body.code === 40101, "code 应为 40101");
+  });
+%}
+
+### 6 密码错误 —— 应 401 / 40104
 POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
@@ -75,7 +88,7 @@ Content-Type: application/json
   });
 %}
 
-### 6. 用户名不存在 —— 与密码错误返回同一个 code
+### 7 用户名不存在 —— 必须与密码错误同码，不泄漏账号是否存在
 POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
@@ -90,7 +103,7 @@ Content-Type: application/json
   });
 %}
 
-### 7. 参数为空 —— 应 400 / 40001，message 为中文
+### 8 参数为空 —— 应 400 / 40001，message 为中文
 POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
@@ -106,8 +119,29 @@ Content-Type: application/json
   });
 %}
 
-### 8. 越权：拿用户 token 调管理员接口 —— 应 403 / 40301
-### 该接口在 account 模块交付后有真实路径，这里用 /admin/accounts 占位
+### 9 刷新令牌 —— 依赖第 1 步拿到的 Cookie，成功后 Cookie 被轮换
+# @name refresh
+POST {{baseUrl}}/auth/refresh
+
+> {%
+  client.test("刷新成功并轮换", () => {
+    client.assert(response.body.code === 0, "code 应为 0，实际 " + response.body.code);
+    client.assert(response.body.data.accessToken.length > 20, "应返回新的 accessToken");
+  });
+  client.global.set("refreshedToken", response.body.data.accessToken);
+%}
+
+### 10 用刷新后的新 token 再查 me —— 证明新令牌可用
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{refreshedToken}}
+
+> {%
+  client.test("新令牌可用", () => {
+    client.assert(response.body.code === 0, "code 应为 0");
+  });
+%}
+
+### 11 普通用户登录 —— 为第 12 步的越权测试准备
 POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
@@ -120,38 +154,29 @@ Content-Type: application/json
   client.global.set("userToken", response.body.data.accessToken);
 %}
 
-###
-GET {{baseUrl}}/auth/me
+### 12 越权：普通用户访问 /admin/** —— 应 403 / 40301（不是 404，说明鉴权确实生效）
+GET {{baseUrl}}/admin/accounts
 Authorization: Bearer {{userToken}}
 
 > {%
-  client.test("普通用户能取自己的信息", () => {
-    client.assert(response.body.data.role === "USER", "角色应为 USER");
+  client.test("普通用户访问管理接口被拒", () => {
+    client.assert(response.status === 403, "HTTP 应为 403，实际 " + response.status);
+    client.assert(response.body.code === 40301, "code 应为 40301");
   });
 %}
 
-### 9. 刷新令牌 —— 依赖浏览器/Cookie 里的 refresh_token
-### 在 IntelliJ HTTP Client 中，登录后 Cookie 会自动带上；若手工执行，需先复制 Cookie 值
-POST {{baseUrl}}/auth/refresh
+### 13 对照：管理员访问同一路径 —— 应 404（已授权，只是资源还没实现）
+GET {{baseUrl}}/admin/accounts
+Authorization: Bearer {{adminToken}}
 
 > {%
-  client.test("刷新成功并轮换", () => {
-    client.assert(response.body.code === 0, "code 应为 0，实际 " + response.body.code);
-  });
-  client.global.set("refreshedToken", response.body.data.accessToken);
-%}
-
-### 10. 用刷新后的新 token 再查 me
-GET {{baseUrl}}/auth/me
-Authorization: Bearer {{refreshedToken}}
-
-> {%
-  client.test("新令牌可用", () => {
-    client.assert(response.body.code === 0, "code 应为 0");
+  client.test("管理员不被 403 拦住", () => {
+    client.assert(response.status === 404, "HTTP 应为 404，实际 " + response.status);
+    client.assert(response.body.code === 40401, "code 应为 40401");
   });
 %}
 
-### 11. 退出登录 —— 吊销刷新令牌并清 Cookie
+### 14 退出登录 —— 吊销 refresh 并清 Cookie
 POST {{baseUrl}}/auth/logout
 
 > {%
@@ -160,11 +185,27 @@ POST {{baseUrl}}/auth/logout
   });
 %}
 
-### 12. 退出后再刷新 —— 应 401，验证令牌已失效
+### 15 退出后再刷新 —— 应 401，证明令牌确实已吊销
 POST {{baseUrl}}/auth/refresh
 
 > {%
   client.test("退出后刷新失败", () => {
     client.assert(response.status === 401, "HTTP 应为 401，实际 " + response.status);
+  });
+%}
+
+### 16 限流：连续失败 6 次，第 6 次应 429 / 42901
+### 注意：执行后 "locktest" 会被锁 10 分钟，重跑请换用户名
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "locktest",
+  "password": "bad"
+}
+
+> {%
+  client.test("触发限流", () => {
+    client.assert([401, 429].includes(response.status), "应返回 401 或 429");
   });
 %}

@@ -1,0 +1,222 @@
+openapi: 3.0.1
+info:
+  title: 非遗平台 · 后端接口
+  description: |
+    统一约定：
+    1. 除标注"公开"的接口外，均需 `Authorization: Bearer <accessToken>`；
+    2. 响应恒为 `{code, message, data, traceId}`，`code = 0` 表示成功；
+    3. HTTP 状态码真实：400/401/403/404/409/429/5xx；
+    4. 时间格式 `2026-12-07T10:00:00+08:00`，金额为两位小数 number。
+  contact:
+    name: ICH Platform
+  version: v0.1
+servers:
+- url: http://localhost:64101
+  description: Generated server url
+security:
+- bearerAuth: []
+paths:
+  /auth/refresh:
+    post:
+      tags:
+      - 认证
+      summary: 刷新令牌
+      description: 用 Cookie 中的 refresh token 换新的一对令牌；旧令牌立即失效
+      operationId: refresh
+      parameters:
+      - name: refresh_token
+        in: cookie
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultLoginVO"
+  /auth/logout:
+    post:
+      tags:
+      - 认证
+      summary: 退出登录
+      description: 吊销当前刷新令牌并清空 Cookie；重复调用不报错
+      operationId: logout
+      parameters:
+      - name: refresh_token
+        in: cookie
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultVoid"
+  /auth/login:
+    post:
+      tags:
+      - 认证
+      summary: 登录
+      description: 成功后在 HttpOnly Cookie 写入 refresh token，响应体返回 access token
+      operationId: login
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginDTO"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultLoginVO"
+  /auth/me:
+    get:
+      tags:
+      - 认证
+      summary: 当前登录者
+      description: 前端刷新页面后用它恢复用户上下文
+      operationId: me
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultMeVO"
+components:
+  schemas:
+    LoginVO:
+      type: object
+      properties:
+        accessToken:
+          type: string
+          description: "访问令牌，放入 Authorization: Bearer 头"
+          example: eyJhbGciOiJIUzI1NiJ9...
+        tokenType:
+          type: string
+          description: 令牌类型，恒为 Bearer
+          example: Bearer
+        expiresIn:
+          type: integer
+          description: 访问令牌有效期（秒）
+          format: int64
+          example: 900
+        accountId:
+          type: integer
+          description: 账号 ID
+          format: int64
+          example: 1
+        username:
+          type: string
+          description: 用户名
+          example: admin
+        role:
+          type: string
+          description: 角色
+          example: ADMIN
+          enum:
+          - USER
+          - INHERITOR
+          - ADMIN
+      description: 登录结果
+    ResultLoginVO:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/LoginVO"
+        traceId:
+          type: string
+    ResultVoid:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          type: object
+        traceId:
+          type: string
+    LoginDTO:
+      required:
+      - password
+      - username
+      type: object
+      properties:
+        username:
+          maxLength: 50
+          minLength: 0
+          type: string
+          description: 用户名
+          example: admin
+        password:
+          maxLength: 64
+          minLength: 0
+          type: string
+          description: 密码
+          example: Admin@123456
+      description: 登录入参
+    MeVO:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: 账号 ID
+          format: int64
+          example: 1
+        username:
+          type: string
+          description: 用户名
+          example: admin
+        role:
+          type: string
+          description: 角色
+          example: ADMIN
+          enum:
+          - USER
+          - INHERITOR
+          - ADMIN
+        status:
+          type: string
+          description: 账号状态
+          example: ENABLED
+          enum:
+          - ENABLED
+          - DISABLED
+        lastLoginAt:
+          type: string
+          description: 最近登录时间
+          format: date-time
+          example: 2026-12-07T10:00:00+08:00
+      description: 当前登录者
+    ResultMeVO:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/MeVO"
+        traceId:
+          type: string
+  securitySchemes:
+    bearerAuth:
+      type: http
+      description: 登录接口返回的 accessToken，有效期 15 分钟
+      scheme: bearer
+      bearerFormat: JWT

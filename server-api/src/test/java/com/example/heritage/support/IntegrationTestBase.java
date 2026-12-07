@@ -4,34 +4,54 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * 集成测试基类：真库 + 真迁移。
+ * 集成测试基类：真库 + 真迁移，不用 H2。
  *
- * <p>不用 H2：它没有 vector 类型，JSONB 与大小写行为也和 PG 不一致，
- * 用它测出来的"通过"在真库上不成立。</p>
+ * <p>两套库来源，由 {@code -Dtest.db} 切换：</p>
+ * <ul>
+ *   <li>默认：Testcontainers 起临时 PG（CI 与干净环境用，隔离性最好）；</li>
+ *   <li>{@code -Dtest.db=local}：连 Compose 里的 {@code ich_platform_test} 库。
+ *       本机 Docker Desktop 的命名管道 Testcontainers 识别不了时用它，
+ *       仍然是真 PG16 + pgvector，只是与开发库共用一个实例。</li>
+ * </ul>
  *
- * <p>容器声明为 {@code static}，同一 JVM 内所有测试类共享一个实例，
- * 否则每个类起一次 PG 会让测试时间从几十秒涨到几分钟。</p>
+ * <p>容器手动启动而非 {@code @Container} 注解：注解会无条件启动，
+ * 无法在"用本地库"时跳过。</p>
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@Testcontainers
 public abstract class IntegrationTestBase {
 
-    @Container
-    @SuppressWarnings("resource")
-    static final PostgreSQLContainer<?> POSTGRES =
-            new PostgreSQLContainer<>("pgvector/pgvector:pg16")
+    private static final boolean USE_LOCAL_DB =
+            "local".equalsIgnoreCase(System.getProperty("test.db", ""));
+
+    private static final String LOCAL_URL = "jdbc:postgresql://localhost:5433/ich_platform_test";
+    private static final String LOCAL_USER = "ich";
+    private static final String LOCAL_PASSWORD = "ich_dev_pwd";
+
+    private static PostgreSQLContainer<?> postgres;
+
+    static {
+        if (!USE_LOCAL_DB) {
+            postgres = new PostgreSQLContainer<>("pgvector/pgvector:pg16")
                     .withDatabaseName("ich_platform_test")
                     .withUsername("ich")
                     .withPassword("ich_test_pwd");
+            postgres.start();
+            Runtime.getRuntime().addShutdownHook(new Thread(postgres::stop));
+        }
+    }
 
     @DynamicPropertySource
     static void datasourceProperties(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-        registry.add("spring.datasource.username", POSTGRES::getUsername);
-        registry.add("spring.datasource.password", POSTGRES::getPassword);
+        if (USE_LOCAL_DB) {
+            registry.add("spring.datasource.url", () -> LOCAL_URL);
+            registry.add("spring.datasource.username", () -> LOCAL_USER);
+            registry.add("spring.datasource.password", () -> LOCAL_PASSWORD);
+            return;
+        }
+        registry.add("spring.datasource.url", postgres::getJdbcUrl);
+        registry.add("spring.datasource.username", postgres::getUsername);
+        registry.add("spring.datasource.password", postgres::getPassword);
     }
 }

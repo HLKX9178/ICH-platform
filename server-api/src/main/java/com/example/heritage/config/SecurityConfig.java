@@ -64,8 +64,10 @@ public class SecurityConfig {
                         .requestMatchers("/public/**").permitAll()
                         // 静态资源与错误页
                         .requestMatchers("/files/**", "/error").permitAll()
-                        // 接口文档
-                        .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
+                        // 接口文档。注意 .yaml 后缀必须单独列：
+                        // Ant 的 `/v3/api-docs/**` 只匹配带斜杠的子路径，不匹配 `/v3/api-docs.yaml`
+                        .requestMatchers("/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml").permitAll()
+                        .requestMatchers("/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         .requestMatchers("/inheritor/**").hasAnyRole("INHERITOR", "ADMIN")
                         .requestMatchers("/api/**").authenticated()

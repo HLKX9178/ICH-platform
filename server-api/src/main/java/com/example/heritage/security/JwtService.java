@@ -47,7 +47,9 @@ public class JwtService {
                 .id(UUID.randomUUID().toString())
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plus(properties.accessTtl())))
-                .signWith(key)
+                // 显式指定 HS256：不写的话 jjwt 会按密钥长度自动升到 HS512，
+                // "同样配置生成不同 alg"会让联调方和运维都困惑
+                .signWith(key, Jwts.SIG.HS256)
                 .compact();
     }
 

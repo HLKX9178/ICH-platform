@@ -1,5 +1,9 @@
 # 开发环境：只起数据库，后端用 IDE 或 mvn spring-boot:run 跑，改代码不必重建镜像。
 # 演示部署时再补 app 服务（见里程碑 W3 D14–15）。
+#
+# 显式写 name：仓库目录名是中文，Compose 推导项目名会得到空串并直接报错。
+
+name: ich-platform
 
 services:
   postgres:
@@ -16,6 +20,8 @@ services:
       - "5433:5432"
     volumes:
       - ich_pgdata:/var/lib/postgresql/data
+      # 首次初始化时建测试库；卷已存在则不会重跑
+      - ./docker/postgres-init:/docker-entrypoint-initdb.d:ro
     command:
       - postgres
       - -c

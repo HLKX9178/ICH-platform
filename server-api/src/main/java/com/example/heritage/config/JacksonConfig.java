@@ -18,6 +18,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
 
 /**
  * 时间序列化约定。
@@ -50,7 +51,9 @@ public class JacksonConfig {
     static class ShanghaiInstantSerializer extends JsonSerializer<Instant> {
         @Override
         public void serialize(Instant value, JsonGenerator gen, SerializerProvider provider) throws IOException {
-            gen.writeString(OUTPUT_FORMATTER.format(value));
+            // 截到秒：库里 timestamptz 有微秒精度，原样输出会变成 ...23.926293+08:00，
+            // 前端展示得自己裁，也让文档里的格式说明对不上
+            gen.writeString(OUTPUT_FORMATTER.format(value.truncatedTo(ChronoUnit.SECONDS)));
         }
     }
 
