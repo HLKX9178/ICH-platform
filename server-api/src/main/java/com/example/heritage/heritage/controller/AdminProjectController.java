@@ -6,13 +6,16 @@ import com.example.heritage.heritage.dto.MediaSaveDTO;
 import com.example.heritage.heritage.dto.ProjectInheritorsDTO;
 import com.example.heritage.heritage.dto.ProjectSaveDTO;
 import com.example.heritage.heritage.dto.ProjectStatusDTO;
+import com.example.heritage.heritage.dto.TimelineSaveDTO;
 import com.example.heritage.heritage.enums.ProjectLevel;
 import com.example.heritage.common.enums.PublishStatus;
 import com.example.heritage.heritage.service.ProjectService;
+import com.example.heritage.heritage.service.TimelineService;
 import com.example.heritage.heritage.vo.InheritorBriefVO;
 import com.example.heritage.heritage.vo.MediaVO;
 import com.example.heritage.heritage.vo.ProjectDetailVO;
 import com.example.heritage.heritage.vo.ProjectListVO;
+import com.example.heritage.heritage.vo.TimelineVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -42,6 +45,7 @@ import java.util.List;
 public class AdminProjectController {
 
     private final ProjectService projectService;
+    private final TimelineService timelineService;
 
     @Operation(summary = "项目分页列表", description = "含草稿与已下架；支持门类、级别、状态、关键字筛选")
     @GetMapping
@@ -84,6 +88,18 @@ public class AdminProjectController {
     public Result<Void> delete(@PathVariable Long id) {
         projectService.delete(id);
         return Result.ok();
+    }
+
+    @Operation(summary = "项目时空卡（后台）", description = "草稿也能读，用于编辑时间轴")
+    @GetMapping("/{id}/timeline")
+    public Result<TimelineVO> timeline(@PathVariable Long id) {
+        return Result.ok(timelineService.adminTimeline(id));
+    }
+
+    @Operation(summary = "整组保存时间轴", description = "先删后插，传空数组表示清空；返回保存后的完整时间轴")
+    @PostMapping("/{id}/timeline/save")
+    public Result<TimelineVO> saveTimeline(@PathVariable Long id, @Valid @RequestBody TimelineSaveDTO dto) {
+        return Result.ok(timelineService.save(id, dto));
     }
 
     @Operation(summary = "整组保存项目媒体", description = "传空数组表示清空")

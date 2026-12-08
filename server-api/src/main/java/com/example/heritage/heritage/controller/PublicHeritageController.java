@@ -5,9 +5,11 @@ import com.example.heritage.common.result.Result;
 import com.example.heritage.heritage.enums.ProjectLevel;
 import com.example.heritage.heritage.service.CategoryService;
 import com.example.heritage.heritage.service.ProjectService;
+import com.example.heritage.heritage.service.TimelineService;
 import com.example.heritage.heritage.vo.CategoryVO;
 import com.example.heritage.heritage.vo.ProjectDetailVO;
 import com.example.heritage.heritage.vo.ProjectListVO;
+import com.example.heritage.heritage.vo.TimelineVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -33,6 +35,7 @@ public class PublicHeritageController {
 
     private final CategoryService categoryService;
     private final ProjectService projectService;
+    private final TimelineService timelineService;
 
     @Operation(summary = "门类列表", description = "只返回启用中的门类，前台当筛选字典用")
     @GetMapping("/categories")
@@ -54,5 +57,11 @@ public class PublicHeritageController {
     @GetMapping("/heritage-projects/{id}")
     public Result<ProjectDetailVO> projectDetail(@PathVariable Long id) {
         return Result.ok(projectService.publicDetail(id));
+    }
+
+    @Operation(summary = "项目时空卡", description = "起源地 + 时间轴节点；未发布项目 404，无节点时 events 为空数组")
+    @GetMapping("/heritage-projects/{id}/timeline")
+    public Result<TimelineVO> timeline(@PathVariable Long id) {
+        return Result.ok(timelineService.publicTimeline(id));
     }
 }

@@ -11,7 +11,7 @@ info:
     name: ICH Platform
   version: v0.1
 servers:
-- url: http://localhost:59432
+- url: http://localhost:50749
   description: Generated server url
 security:
 - bearerAuth: []
@@ -1683,6 +1683,33 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ResultProjectDetailVO"
+  /admin/heritage-projects/{id}/timeline/save:
+    post:
+      tags:
+      - 项目管理
+      summary: 整组保存时间轴
+      description: 先删后插，传空数组表示清空；返回保存后的完整时间轴
+      operationId: saveTimeline
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TimelineSaveDTO"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultTimelineVO"
   /admin/heritage-projects/{id}/status:
     post:
       tags:
@@ -2578,6 +2605,27 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ResultProjectDetailVO"
+  /public/heritage-projects/{id}/timeline:
+    get:
+      tags:
+      - 非遗内容（公开）
+      summary: 项目时空卡
+      description: 起源地 + 时间轴节点；未发布项目 404，无节点时 events 为空数组
+      operationId: timeline
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultTimelineVO"
   /public/follows/fans:
     get:
       tags:
@@ -3464,6 +3512,27 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ResultPageResultAdminInheritorVO"
+  /admin/heritage-projects/{id}/timeline:
+    get:
+      tags:
+      - 项目管理
+      summary: 项目时空卡（后台）
+      description: 草稿也能读，用于编辑时间轴
+      operationId: timeline_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultTimelineVO"
   /admin/comments:
     get:
       tags:
@@ -6063,6 +6132,160 @@ components:
           $ref: "#/components/schemas/ProjectDetailVO"
         traceId:
           type: string
+    TimelineEventDTO:
+      required:
+      - era
+      - title
+      type: object
+      properties:
+        era:
+          maxLength: 50
+          minLength: 0
+          type: string
+          description: 年代分组，做时间轴刻度用
+          example: 宋代
+        yearLabel:
+          maxLength: 30
+          minLength: 0
+          type: string
+          description: 展示用年份文案，允许模糊表述
+          example: 约 1086 年
+        title:
+          maxLength: 100
+          minLength: 0
+          type: string
+          description: 节点标题
+          example: 双面绣雏形出现
+        description:
+          maxLength: 1000
+          minLength: 0
+          type: string
+          description: 节点描述
+          example: 苏州吴县一带出现双面绣……
+        lng:
+          maximum: 180
+          exclusiveMaximum: false
+          minimum: -180
+          exclusiveMinimum: false
+          type: number
+          description: 经度，GCJ-02；不填则沿用项目起源地
+          example: 120.5853
+        lat:
+          maximum: 90
+          exclusiveMaximum: false
+          minimum: -90
+          exclusiveMinimum: false
+          type: number
+          description: 纬度，GCJ-02；不填则沿用项目起源地
+          example: 31.2989
+        imageUrl:
+          maxLength: 255
+          minLength: 0
+          type: string
+          description: 节点配图相对路径
+          example: /files/demo/timeline-suxiu-1.jpg
+        sortOrder:
+          minimum: 0
+          type: integer
+          description: 排序值，越小越靠前；不填按提交顺序
+          format: int32
+          example: 0
+      description: 时间轴节点
+    TimelineSaveDTO:
+      type: object
+      properties:
+        items:
+          maxItems: 30
+          minItems: 0
+          type: array
+          description: 节点列表，传空数组表示清空
+          items:
+            $ref: "#/components/schemas/TimelineEventDTO"
+      description: 整组保存时间轴
+    Event:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: 节点 ID
+          format: int64
+          example: 1
+        era:
+          type: string
+          description: 年代分组
+          example: 宋代
+        yearLabel:
+          type: string
+          description: 年份文案
+          example: 约 1086 年
+        title:
+          type: string
+          description: 标题
+          example: 双面绣雏形出现
+        description:
+          type: string
+          description: 描述
+        lng:
+          type: number
+          description: 经度；为空时用 origin 的坐标
+          example: 120.5853
+        lat:
+          type: number
+          description: 纬度；为空时用 origin 的坐标
+          example: 31.2989
+        imageUrl:
+          type: string
+          description: 配图
+          example: /files/demo/timeline-suxiu-1.jpg
+        sortOrder:
+          type: integer
+          description: 排序值
+          format: int32
+          example: 0
+      description: 时间轴节点
+    Origin:
+      type: object
+      properties:
+        regionCode:
+          type: string
+          description: 行政区划编码
+          example: "320500"
+        lng:
+          type: number
+          description: 经度，GCJ-02
+          example: 120.5853
+        lat:
+          type: number
+          description: 纬度，GCJ-02
+          example: 31.2989
+        era:
+          type: string
+          description: 起源年代
+          example: 宋代
+      description: 起源地
+    ResultTimelineVO:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/TimelineVO"
+        traceId:
+          type: string
+    TimelineVO:
+      type: object
+      properties:
+        origin:
+          $ref: "#/components/schemas/Origin"
+        events:
+          type: array
+          description: 时间轴节点，按 sortOrder 升序
+          items:
+            $ref: "#/components/schemas/Event"
+      description: 项目时空卡
     ProjectStatusDTO:
       required:
       - publishStatus

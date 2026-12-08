@@ -21,6 +21,7 @@
 | GET | `/public/categories` | 启用中的门类，前台筛选字典 | 前台-首页/列表页筛选 |
 | GET | `/public/heritage-projects` | 项目分页，仅已发布 | 前台-项目列表、搜索结果 |
 | GET | `/public/heritage-projects/{id}` | 项目详情，累加浏览量 | 前台-项目详情 |
+| GET | `/public/heritage-projects/{id}/timeline` | 项目时空卡：起源地 + 时间轴节点 | 前台-项目详情「时空」模块 |
 
 ### 后台 · 门类
 
@@ -42,6 +43,8 @@
 | POST | `/admin/heritage-projects/{id}` | 修改 | 后台-项目编辑 |
 | POST | `/admin/heritage-projects/{id}/status` | 发布 / 下架 | 后台-项目管理 |
 | POST | `/admin/heritage-projects/{id}/delete` | 删除（级联清媒体与关联） | 后台-项目管理 |
+| GET | `/admin/heritage-projects/{id}/timeline` | 时空卡（草稿也可读） | 后台-项目编辑「时间轴」页签 |
+| POST | `/admin/heritage-projects/{id}/timeline/save` | 整组保存时间轴（先删后插） | 后台-项目编辑「时间轴」页签 |
 | POST | `/admin/heritage-projects/{id}/media/save` | 整组保存媒体 | 后台-项目编辑-媒体 |
 | POST | `/admin/heritage-projects/{id}/inheritors/save` | 整组保存关联传承人 | 后台-项目编辑-传承人 |
 
@@ -318,6 +321,87 @@ Content-Type: application/json
 { "code": 0, "message": "ok", "traceId": "045542dd9687" }
 ```
 
+### 3.11 项目时空卡（公开）
+
+```http
+GET {{baseUrl}}/public/heritage-projects/1/timeline
+```
+
+```json
+{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "origin": { "regionCode": "320500", "lng": 120.5853, "lat": 31.2989, "era": "宋代" },
+    "events": [
+      {
+        "id": 1, "era": "宋代", "yearLabel": "约 1086 年", "title": "双面绣雏形出现",
+        "description": "苏州吴县一带出现双面绣，正反两面纹样相同、针脚不露，是苏绣区别于其它绣种的关键技法。",
+        "lng": 120.5853, "lat": 31.2989,
+        "imageUrl": "/files/demo/timeline-suxiu-1.jpg", "sortOrder": 0
+      },
+      {
+        "id": 4, "era": "当代", "yearLabel": "2006 年", "title": "列入国家级非遗名录",
+        "description": "苏绣列入第一批国家级非物质文化遗产代表性项目名录，苏州刺绣研究所为申报单位。",
+        "lng": 120.5853, "lat": 31.2989,
+        "imageUrl": "/files/demo/timeline-suxiu-4.jpg", "sortOrder": 3
+      }
+    ]
+  },
+  "traceId": "4dbedb0a20fa"
+}
+```
+
+- 未发布（草稿/下架）与不存在都返回 **404 / 40401**，不区分"存在但不可见"；
+- 项目没有节点时 `events` 是**空数组**（不是 404），前端据此隐藏整块「时空」；
+- 节点 `lng/lat` 可能为 `null`，表示该节点就在起源地，请回落到 `origin.lng/lat`；
+- 坐标系统一 **GCJ-02**（与腾讯地图、ECharts 中国地图一致），不要换成 WGS-84 或 BD-09；
+- `origin` **可能整个字段不存在**：项目还没填起源地时（草稿录入中）后端不返回空对象，避免前端把地图中心错误地定到 (0,0)。所以判断顺序是：先看 `events` 有没有内容，再看 `origin` 在不在。
+
+### 3.12 整组保存时间轴（后台）
+
+```http
+POST {{baseUrl}}/admin/heritage-projects/{id}/timeline/save
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "items": [
+    { "era": "宋代", "yearLabel": "约 1086 年", "title": "起源节点",
+      "description": "……", "lng": 120.5853, "lat": 31.2989, "sortOrder": 0 },
+    { "era": "当代", "yearLabel": "2006 年", "title": "入名录节点",
+      "imageUrl": "/files/demo/timeline-2.jpg", "sortOrder": 1 }
+  ]
+}
+```
+
+```json
+{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "origin": { "regionCode": "320500", "lng": 120.5853, "lat": 31.2989, "era": "宋代" },
+    "events": [
+      {
+        "id": 41, "era": "宋代", "yearLabel": "约 1086 年", "title": "起源节点",
+        "description": "文档示例", "lng": 120.5853, "lat": 31.2989, "sortOrder": 0
+      },
+      {
+        "id": 42, "era": "当代", "yearLabel": "2006 年", "title": "入名录节点",
+        "imageUrl": "/files/demo/timeline-2.jpg", "sortOrder": 1
+      }
+    ]
+  },
+  "traceId": "66534c46f1df"
+}
+```
+
+- **整组覆盖**：服务端先删该项目的全部节点再插入，传空数组等于清空；
+- 返回保存后的完整时间轴，前端不必再 GET 一次；
+- `sortOrder` 不传则按提交顺序自动编号（第 n 条 = n−1），不要把所有节点都填 0；
+- 单次最多 30 个节点；`era`、`title` 必填，`description` ≤1000 字，坐标可空；
+- **示例别直接对着苏绣（id=1）跑**：整组覆盖会把种子节点删掉。先在后台新建一个项目，拿到它自己的 ID 再保存。
+
 ## 4. 错误码
 
 | code | HTTP | 触发条件 | 前端处理建议 |
@@ -358,6 +442,13 @@ PENDING ──通过──► PASSED
 - 前台项目详情里的 `inheritors` 只包含 `PASSED` 的档案；
 - 已通过的档案被本人修改会自动退回 `PENDING`（见 `接口文档-account.md` §5）。
 
+### 时空卡
+
+- 节点属于项目，随项目**级联删除**；前台只在项目 `PUBLISHED` 时可见；
+- 没有节点不代表出错：`events: []` 是正常状态，前端隐藏整块而不是显示空地图；
+- 坐标统一 GCJ-02，节点坐标为空表示"就在起源地"，**不要**在后端或前端把它 default 成 0,0（会把点打到几内亚湾）；
+- 后台编辑是整组提交：一次保存覆盖全部节点，没有单条增删接口。
+
 ### 归属与权限
 
 - 公开接口无任何写操作；
@@ -378,6 +469,15 @@ PENDING ──通过──► PASSED
 - `media` 按 `mediaType` 分渲染：`IMAGE` 走图集灯箱，`VIDEO` 用 `<video controls>`，`AUDIO` 用 `<audio>`；
 - `inheritors` 可能为空数组，空态写"暂未关联传承人"，不要留空白块；
 - `originLng` / `originLat` 是 **GCJ-02**，直接喂腾讯地图，不要再做坐标系转换。
+
+### 6.2.1 时空卡（项目详情页）
+
+- 模块位置：详情页顶部、正文之前；`events.length === 0` 时整块不渲染；
+- 地图用 ECharts `geo` + `scatter`，`origin` 打一个点，节点各打一个点；坐标系按 GCJ-02；
+- 时间轴刻度优先用 `era` 分组（宋 / 明 / 近代 / 当代），`yearLabel` 只作副标题——它允许"约""前后"这类模糊表述，不能当数值排序；
+- 点节点时 `dispatchAction({ type: 'geoRoam' })` 飞向该坐标，右侧滑出事件卡（`imageUrl` + `description`）；
+- 节点 `lng/lat` 为空时用 `origin.lng/lat`，不要跳过这个节点；
+- 图片用固定比例容器 + lazy 加载，避免地图渲染完成时因图片撑开而抖动。
 
 ### 6.3 后台项目编辑
 

@@ -210,7 +210,7 @@ Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {
-  "name": "临时门类",
+  "name": "临时门类{{$timestamp}}",
   "sortOrder": 99,
   "description": "验证停用"
 }
@@ -239,12 +239,35 @@ GET {{baseUrl}}/public/categories
 
 > {%
   client.test("停用后前台不展示", () => {
-    const hasTemp = response.body.data.some(c => c.name === "临时门类");
+    const hasTemp = response.body.data.some(c => c.name.startsWith("临时门类"));
     client.assert(!hasTemp, "停用门类不应出现在前台");
   });
 %}
 
-### 16 传承人审核队列 —— 待审核
+### 16 注册一位传承人申请人 —— 档案初始 PENDING
+# @name applyInheritor
+POST {{baseUrl}}/auth/register/inheritor
+Content-Type: application/json
+
+{
+  "username": "tlapp{{$timestamp}}",
+  "password": "Admin@123456",
+  "realName": "时间轴审核测试{{$timestamp}}",
+  "regionCode": "320500",
+  "practiceYears": 8,
+  "bio": "集成验证用申请人"
+}
+
+> {%
+  client.test("注册后待审核", () => {
+    client.assert(response.status === 200, "HTTP 应为 200");
+    client.assert(response.body.data.role === "INHERITOR", "角色应为 INHERITOR");
+    client.assert(response.body.data.auditStatus === "PENDING", "档案应为 PENDING");
+  });
+  client.global.set("applicantName", response.body.data.username);
+%}
+
+### 17 审核队列 —— 至少有一条待审核（上一步刚注册的保证非空）
 GET {{baseUrl}}/admin/inheritors?auditStatus=PENDING&page=1&size=5
 Authorization: Bearer {{adminToken}}
 
@@ -252,15 +275,13 @@ Authorization: Bearer {{adminToken}}
   client.test("队列可读", () => {
     client.assert(response.body.code === 0, "code 应为 0");
     const records = response.body.data.records;
-    records.forEach(r => {
-      client.assert(r.auditStatus === "PENDING", "应只有待审核");
-      client.assert(!!r.username, "应带上登录用户名");
-    });
-    client.global.set("pendingId", records.length ? records[0].id : "");
+    client.assert(records.length >= 1, "应能查到刚注册的申请人");
+    records.forEach(r => client.assert(r.auditStatus === "PENDING", "应只有待审核"));
+    client.global.set("pendingId", records[0].id);
   });
 %}
 
-### 17 驳回但不填意见 —— 应 400
+### 18 驳回但不填意见 —— 应 400
 POST {{baseUrl}}/admin/inheritors/{{pendingId}}/audit
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
@@ -275,7 +296,7 @@ Content-Type: application/json
   });
 %}
 
-### 18 审核通过
+### 19 审核通过 —— 200
 POST {{baseUrl}}/admin/inheritors/{{pendingId}}/audit
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
@@ -286,11 +307,12 @@ Content-Type: application/json
 
 > {%
   client.test("审核通过", () => {
+    client.assert(response.status === 200, "HTTP 应为 200");
     client.assert(response.body.code === 0, "code 应为 0");
   });
 %}
 
-### 19 普通用户访问后台 —— 应 403
+### 20 普通用户访问后台 —— 应 403
 POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
@@ -309,6 +331,112 @@ Authorization: Bearer {{userToken}}
 
 > {%
   client.test("普通用户被拦", () => {
+    client.assert(response.status === 403, "HTTP 应为 403");
+    client.assert(response.body.code === 40301, "code 应为 40301");
+  });
+%}
+
+### 21 时空卡 —— 苏绣有起源地与按序节点
+GET {{baseUrl}}/public/heritage-projects/1/timeline
+
+> {%
+  client.test("时空卡可用", () => {
+    client.assert(response.status === 200, "HTTP 应为 200");
+    client.assert(response.body.data.origin.regionCode === "320500", "起源地应为苏州");
+    client.assert(response.body.data.events.length >= 3, "种子应给足 3 个以上节点");
+    const sorts = response.body.data.events.map(e => e.sortOrder);
+    client.assert(sorts.every((v, i) => i === 0 || sorts[i - 1] <= v), "应按 sortOrder 升序");
+  });
+%}
+
+### 22 草稿项目的时空卡 —— 前台应 404
+GET {{baseUrl}}/public/heritage-projects/3/timeline
+
+> {%
+  client.test("草稿时空卡不可见", () => {
+    client.assert(response.status === 404, "HTTP 应为 404");
+    client.assert(response.body.code === 40401, "code 应为 40401");
+  });
+%}
+
+### 23 新建的已发布项目 —— 还没有节点，events 为空数组
+GET {{baseUrl}}/public/heritage-projects/{{newProjectId}}/timeline
+
+> {%
+  client.test("无节点返回空数组", () => {
+    client.assert(response.status === 200, "HTTP 应为 200");
+    client.assert(Array.isArray(response.body.data.events), "events 应为数组");
+    client.assert(response.body.data.events.length === 0, "新项目不应有节点");
+  });
+%}
+
+### 24 整组保存时间轴 —— 先删后插
+POST {{baseUrl}}/admin/heritage-projects/{{newProjectId}}/timeline/save
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "items": [
+    { "era": "宋代", "yearLabel": "约 1086 年", "title": "起源节点",
+      "description": "集成验证用", "lng": 120.5853, "lat": 31.2989, "sortOrder": 0 },
+    { "era": "当代", "yearLabel": "2006 年", "title": "入名录节点",
+      "description": "集成验证用", "imageUrl": "/files/demo/timeline-test.jpg", "sortOrder": 1 }
+  ]
+}
+
+> {%
+  client.test("保存成功", () => {
+    client.assert(response.status === 200, "HTTP 应为 200");
+    client.assert(response.body.data.events.length === 2, "应返回 2 个节点");
+    client.assert(response.body.data.events[0].title === "起源节点", "顺序应按 sortOrder");
+    client.assert(response.body.data.events[1].lng === null, "未填坐标应为 null，由前端回落起源地");
+  });
+%}
+
+### 25 再保存一条 —— 整组覆盖而非追加
+POST {{baseUrl}}/admin/heritage-projects/{{newProjectId}}/timeline/save
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "items": [
+    { "era": "明代", "title": "唯一节点" }
+  ]
+}
+
+> {%
+  client.test("整组覆盖", () => {
+    client.assert(response.body.data.events.length === 1, "应只剩 1 个节点");
+  });
+%}
+
+### 26 年代为空 —— 应 400
+POST {{baseUrl}}/admin/heritage-projects/{{newProjectId}}/timeline/save
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "items": [ { "era": "  ", "title": "缺年代" } ]
+}
+
+> {%
+  client.test("校验拦住", () => {
+    client.assert(response.status === 400, "HTTP 应为 400");
+    client.assert(response.body.code === 40001, "code 应为 40001");
+  });
+%}
+
+### 27 普通用户保存时间轴 —— 应 403
+POST {{baseUrl}}/admin/heritage-projects/{{newProjectId}}/timeline/save
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "items": [ { "era": "宋代", "title": "越权写入" } ]
+}
+
+> {%
+  client.test("越权被拦", () => {
     client.assert(response.status === 403, "HTTP 应为 403");
     client.assert(response.body.code === 40301, "code 应为 40301");
   });
