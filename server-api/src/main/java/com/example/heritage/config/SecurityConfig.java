@@ -3,6 +3,7 @@ package com.example.heritage.config;
 import com.example.heritage.security.JwtAuthenticationFilter;
 import com.example.heritage.security.RestAccessDeniedHandler;
 import com.example.heritage.security.RestAuthEntryPoint;
+import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -57,6 +58,11 @@ public class SecurityConfig {
                         .authenticationEntryPoint(authEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler))
                 .authorizeHttpRequests(auth -> auth
+                        // Spring Security 6 默认对所有 DispatcherType 做鉴权，包括 ASYNC 与 ERROR。
+                        // SSE 结束时容器会发起一次 ASYNC 派发，此时 SecurityContext 已经清空，
+                        // 会被当成匿名用户拒掉；响应已提交改不了状态码，Tomcat 只能掐断连接，
+                        // 前端看到的就是"流莫名断在半截"。这两类派发不承载业务语义，直接放行。
+                        .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         // 认证入口：登录、刷新、退出；刷新必须放行，否则形成死锁
                         .requestMatchers("/auth/**").permitAll()
@@ -70,6 +76,8 @@ public class SecurityConfig {
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         .requestMatchers("/inheritor/**").hasAnyRole("INHERITOR", "ADMIN")
+                        // 拍图识非遗游客也能试：限流在 Service 层按 IP 做，不靠鉴权兜底
+                        .requestMatchers("/api/ai/identify").permitAll()
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);

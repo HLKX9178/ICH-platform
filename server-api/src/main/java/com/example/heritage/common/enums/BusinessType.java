@@ -1,4 +1,4 @@
-package com.example.heritage.interaction.enums;
+package com.example.heritage.common.enums;
 
 /**
  * 互动可作用的对象类型。

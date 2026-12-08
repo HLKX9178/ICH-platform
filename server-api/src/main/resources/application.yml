@@ -60,6 +60,26 @@ app:
     timeout-minutes: ${ORDER_TIMEOUT_MINUTES:30}
     # 超时扫描间隔（毫秒）
     sweep-interval-ms: ${ORDER_SWEEP_INTERVAL_MS:60000}
+  ai:
+    # auto：两把密钥都在走远程，缺任一则落离线；也可显式写 remote / offline
+    mode: ${AI_MODE:auto}
+    top-k: 8
+    max-tool-rounds: 3
+    history-limit: 8
+    llm:
+      base-url: ${AI_LLM_BASE_URL:https://api.deepseek.com}
+      api-key: ${DEEPSEEK_API_KEY:}
+      model: ${AI_LLM_MODEL:deepseek-chat}
+      vision-model: ${AI_VISION_MODEL:deepseek-vl2}
+      temperature: 0.3
+      max-tokens: 1024
+      timeout-seconds: 120
+    embedding:
+      base-url: ${AI_EMBEDDING_BASE_URL:https://api.siliconflow.cn/v1}
+      api-key: ${SILICONFLOW_API_KEY:}
+      model: ${AI_EMBEDDING_MODEL:BAAI/bge-m3}
+      dimension: 1024
+      batch-size: 16
 
 springdoc:
   api-docs:

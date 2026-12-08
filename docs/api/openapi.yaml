@@ -11,7 +11,7 @@ info:
     name: ICH Platform
   version: v0.1
 servers:
-- url: http://localhost:51414
+- url: http://localhost:59432
   description: Generated server url
 security:
 - bearerAuth: []
@@ -1204,6 +1204,73 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ResultInteger"
+  /api/ai/sessions/{id}/delete:
+    post:
+      tags:
+      - AI 会话
+      summary: 删除会话
+      description: 消息随之级联删除
+      operationId: remove_5
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultVoid"
+  /api/ai/identify:
+    post:
+      tags:
+      - AI 拍图识别
+      summary: 识别图片中的非遗元素
+      description: 单图，≤2MB；返回结构化卡片与站内相关三组链接
+      operationId: identify
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              required:
+              - file
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultIdentifyVO"
+  /api/ai/chat:
+    post:
+      tags:
+      - AI 对话
+      summary: 流式对话
+      description: 返回 text/event-stream，事件顺序：meta → delta* → tool* → sources → done
+        / error
+      operationId: chat
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatDTO"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SseEmitter"
   /api/addresses:
     get:
       tags:
@@ -1751,7 +1818,7 @@ paths:
       - 后台-评论管理
       summary: 管理员删除评论
       description: 不做归属校验，留操作日志
-      operationId: remove_5
+      operationId: remove_6
       parameters:
       - name: id
         in: path
@@ -2026,6 +2093,53 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ResultVoid"
+  /admin/ai/reindex:
+    post:
+      tags:
+      - 后台-AI 运维
+      summary: 全量重建索引
+      description: 逐条重建，单条失败不影响其它来源
+      operationId: reindex
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultMapStringObject"
+  /admin/ai/reindex/{sourceType}/{sourceId}:
+    post:
+      tags:
+      - 后台-AI 运维
+      summary: 单条重建
+      description: 改了一条内容后只想重建它
+      operationId: reindexOne
+      parameters:
+      - name: sourceType
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - PROJECT
+          - INHERITOR
+          - WORK
+          - ARTICLE
+          - ACTIVITY
+          - PRODUCT
+      - name: sourceId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultMapStringObject"
   /admin/activities/{id}/audit:
     post:
       tags:
@@ -3050,6 +3164,70 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ResultPageResultCommentVO"
+  /api/ai/sessions:
+    get:
+      tags:
+      - AI 会话
+      summary: 我的会话分页
+      description: 按最后消息时间倒序；游客会话不在此列
+      operationId: mySessions
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 10
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultPageResultAiSessionVO"
+  /api/ai/sessions/{id}/messages:
+    get:
+      tags:
+      - AI 会话
+      summary: 会话消息分页
+      description: 按时间正序；含引用来源快照
+      operationId: messages
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultPageResultAiMessageVO"
   /admin/works:
     get:
       tags:
@@ -3338,6 +3516,90 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ResultPageResultCommentVO"
+  /admin/ai/stats:
+    get:
+      tags:
+      - 后台-AI 运维
+      summary: 知识库统计
+      description: 各类型切片数与总数
+      operationId: stats
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultMapStringLong"
+  /admin/ai/sessions:
+    get:
+      tags:
+      - 后台-AI 运维
+      summary: 会话分页
+      description: 全部会话，含游客会话；带消息条数
+      operationId: sessions
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 10
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultPageResultAdminSessionVO"
+  /admin/ai/chunks:
+    get:
+      tags:
+      - 后台-AI 运维
+      summary: 切片分页
+      description: 按来源类型筛；不返回向量本身
+      operationId: chunks
+      parameters:
+      - name: sourceType
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - PROJECT
+          - INHERITOR
+          - WORK
+          - ARTICLE
+          - ACTIVITY
+          - PRODUCT
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 10
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultPageResultChunkVO"
   /admin/activities:
     get:
       tags:
@@ -5265,6 +5527,108 @@ components:
           format: int32
         traceId:
           type: string
+    IdentifyVO:
+      type: object
+      properties:
+        sessionId:
+          type: integer
+          description: 本次识别创建的会话 ID
+          format: int64
+          example: 101
+        messageId:
+          type: integer
+          description: 本次识别的消息 ID
+          format: int64
+          example: 9001
+        result:
+          $ref: "#/components/schemas/Item"
+        related:
+          $ref: "#/components/schemas/Related"
+        degraded:
+          type: boolean
+          description: 是否处于降级（未配置视觉模型或解析失败）
+          example: false
+        mode:
+          type: string
+          description: 运行模式
+          example: remote
+      description: 拍图识别结果
+    Link:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: 对象 ID
+          format: int64
+        title:
+          type: string
+          description: 标题
+        type:
+          type: string
+          description: 对象类型
+      description: 一条站内链接
+    Related:
+      type: object
+      properties:
+        projects:
+          type: array
+          description: 相关项目
+          items:
+            $ref: "#/components/schemas/Link"
+        inheritors:
+          type: array
+          description: 相关传承人
+          items:
+            $ref: "#/components/schemas/Link"
+        products:
+          type: array
+          description: 相关文创
+          items:
+            $ref: "#/components/schemas/Link"
+      description: 站内相关内容
+    ResultIdentifyVO:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/IdentifyVO"
+        traceId:
+          type: string
+    ChatDTO:
+      required:
+      - question
+      type: object
+      properties:
+        sessionId:
+          type: integer
+          description: 会话 ID；为空则新建会话
+          format: int64
+          example: 12
+        question:
+          maxLength: 2000
+          minLength: 0
+          type: string
+          description: 用户问题
+          example: 苏绣的双面绣是怎么做到的？
+        images:
+          maxItems: 3
+          minItems: 0
+          type: array
+          description: 图片 data URL 列表，最多 3 张；仅本次请求使用
+          items:
+            type: string
+            description: 图片 data URL 列表，最多 3 张；仅本次请求使用
+      description: AI 对话请求
+    SseEmitter:
+      type: object
+      properties:
+        timeout:
+          type: integer
+          format: int64
     AddressSaveDTO:
       required:
       - detail
@@ -6057,6 +6421,20 @@ components:
           - PUBLISHED
           - OFFLINE
       description: 变更资讯发布状态
+    ResultMapStringObject:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          type: object
+          additionalProperties:
+            type: object
+        traceId:
+          type: string
     ActivityAuditDTO:
       required:
       - auditStatus
@@ -7291,6 +7669,125 @@ components:
           $ref: "#/components/schemas/PageResultBrowseHistoryVO"
         traceId:
           type: string
+    AiSessionVO:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: 会话 ID
+          format: int64
+          example: 12
+        title:
+          type: string
+          description: 标题，取首条提问前 30 字
+          example: 苏绣的双面绣是怎么做到的？
+        lastMessageAt:
+          type: string
+          description: 最后一条消息时间
+          format: date-time
+        createdAt:
+          type: string
+          description: 创建时间
+          format: date-time
+      description: AI 会话
+    PageResultAiSessionVO:
+      type: object
+      properties:
+        records:
+          type: array
+          items:
+            $ref: "#/components/schemas/AiSessionVO"
+        total:
+          type: integer
+          format: int64
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+    ResultPageResultAiSessionVO:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/PageResultAiSessionVO"
+        traceId:
+          type: string
+    AiMessageVO:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: 消息 ID
+          format: int64
+          example: 9001
+        role:
+          type: string
+          description: 角色
+          example: ASSISTANT
+          enum:
+          - USER
+          - ASSISTANT
+          - SYSTEM
+        content:
+          type: string
+          description: 文本内容
+        images:
+          type: array
+          description: 图片信息摘要；图片本身未落库
+          items:
+            type: object
+            additionalProperties:
+              type: object
+              description: 图片信息摘要；图片本身未落库
+            description: 图片信息摘要；图片本身未落库
+        sources:
+          type: array
+          description: 引用来源快照
+          items:
+            type: object
+            additionalProperties:
+              type: object
+              description: 引用来源快照
+            description: 引用来源快照
+        createdAt:
+          type: string
+          description: 创建时间
+          format: date-time
+      description: AI 消息
+    PageResultAiMessageVO:
+      type: object
+      properties:
+        records:
+          type: array
+          items:
+            $ref: "#/components/schemas/AiMessageVO"
+        total:
+          type: integer
+          format: int64
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+    ResultPageResultAiMessageVO:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/PageResultAiMessageVO"
+        traceId:
+          type: string
     ResultListAddressVO:
       type: object
       properties:
@@ -7426,6 +7923,148 @@ components:
           type: string
         data:
           $ref: "#/components/schemas/PageResultAdminInheritorVO"
+        traceId:
+          type: string
+    ResultMapStringLong:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        traceId:
+          type: string
+    AdminSessionVO:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: 会话 ID
+          format: int64
+          example: 11
+        accountId:
+          type: integer
+          description: 所属账号；游客会话为空
+          format: int64
+          example: 5
+        title:
+          type: string
+          description: 标题，取首条提问前 30 字
+          example: 苏绣的工艺特点是什么？
+        messageCount:
+          type: integer
+          description: 消息条数
+          format: int64
+          example: 2
+        lastMessageAt:
+          type: string
+          description: 最后一条消息时间
+          format: date-time
+        createdAt:
+          type: string
+          description: 创建时间
+          format: date-time
+      description: 后台会话
+    PageResultAdminSessionVO:
+      type: object
+      properties:
+        records:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminSessionVO"
+        total:
+          type: integer
+          format: int64
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+    ResultPageResultAdminSessionVO:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/PageResultAdminSessionVO"
+        traceId:
+          type: string
+    ChunkVO:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: 切片 ID
+          format: int64
+        sourceType:
+          type: string
+          description: 来源类型
+          example: PROJECT
+          enum:
+          - PROJECT
+          - INHERITOR
+          - WORK
+          - ARTICLE
+          - ACTIVITY
+          - PRODUCT
+        sourceId:
+          type: integer
+          description: 来源 ID
+          format: int64
+          example: 1
+        chunkIndex:
+          type: integer
+          description: 块序号，从 0 开始
+          format: int32
+          example: 0
+        title:
+          type: string
+          description: 来源标题
+          example: 苏绣
+        content:
+          type: string
+          description: 块内容（已转纯文本）
+        createdAt:
+          type: string
+          description: 入库时间
+          format: date-time
+      description: 知识切片
+    PageResultChunkVO:
+      type: object
+      properties:
+        records:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChunkVO"
+        total:
+          type: integer
+          format: int64
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+    ResultPageResultChunkVO:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int32
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/PageResultChunkVO"
         traceId:
           type: string
     AccountListVO:

@@ -2,7 +2,7 @@ package com.example.heritage.interaction.controller;
 
 import com.example.heritage.common.result.PageResult;
 import com.example.heritage.common.result.Result;
-import com.example.heritage.interaction.enums.BusinessType;
+import com.example.heritage.common.enums.BusinessType;
 import com.example.heritage.interaction.service.BrowseHistoryService;
 import com.example.heritage.interaction.vo.BrowseHistoryVO;
 import io.swagger.v3.oas.annotations.Operation;

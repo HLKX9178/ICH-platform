@@ -5,7 +5,7 @@ import com.example.heritage.common.page.PageRequests;
 import com.example.heritage.common.result.ErrorCode;
 import com.example.heritage.common.result.PageResult;
 import com.example.heritage.interaction.entity.BrowseHistory;
-import com.example.heritage.interaction.enums.BusinessType;
+import com.example.heritage.common.enums.BusinessType;
 import com.example.heritage.interaction.repository.BrowseHistoryRepository;
 import com.example.heritage.interaction.vo.BrowseHistoryVO;
 import com.example.heritage.security.SecurityUtils;

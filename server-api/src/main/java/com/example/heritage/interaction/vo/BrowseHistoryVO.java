@@ -1,7 +1,7 @@
 package com.example.heritage.interaction.vo;
 
 import com.example.heritage.interaction.entity.BrowseHistory;
-import com.example.heritage.interaction.enums.BusinessType;
+import com.example.heritage.common.enums.BusinessType;
 import com.example.heritage.interaction.service.InteractionTargetResolver.TargetInfo;
 import io.swagger.v3.oas.annotations.media.Schema;
 

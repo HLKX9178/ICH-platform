@@ -1,0 +1,231 @@
+### AI（知识库 / 对话 / 拍图识别） · 按顺序执行
+### 依赖 00-env.http 的 baseUrl
+### 无模型密钥时模块自动进入离线模式：回答是抽取式的、识别返回 degraded=true，链路仍然完整可跑
+### 用 Apifox / IDEA 执行；SSE 接口按文本读取整段响应再断言事件名
+
+@baseUrl = http://localhost:7245
+
+### 1 管理员登录
+# @name loginAdmin8
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "username": "admin", "password": "Admin@123456" }
+
+> {% client.global.set("adminToken", response.body.data.accessToken); %}
+
+### 2 普通用户登录
+# @name loginUser8
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "username": "user01", "password": "Admin@123456" }
+
+> {% client.global.set("userToken", response.body.data.accessToken); %}
+
+### 3 取一个项目 ID（苏绣）
+GET {{baseUrl}}/public/heritage-projects?size=100
+
+> {%
+  const item = response.body.data.records.find(p => p.name === "苏绣");
+  client.assert(item, "种子数据里应有苏绣");
+  client.global.set("projectId", item.id);
+%}
+
+### 4 未登录对话 —— 401
+POST {{baseUrl}}/api/ai/chat
+Content-Type: application/json
+
+{ "question": "苏绣是什么？" }
+
+> {%
+  client.test("对话需要登录", () => {
+    client.assert(response.status === 401, "应返回 401");
+    client.assert(response.body.code === 40101, "code 应为 40101");
+  });
+%}
+
+### 5 全量重建索引 —— 返回各类型切片数
+POST {{baseUrl}}/admin/ai/reindex
+Authorization: Bearer {{adminToken}}
+
+> {%
+  client.test("重建成功", () => {
+    client.assert(response.status === 200, "应返回 200");
+    client.assert(response.body.data.totalChunks > 0, "应写入切片");
+    client.assert(response.body.data.totalErrors === 0, "本次不应有失败来源");
+  });
+%}
+
+### 6 知识库统计
+GET {{baseUrl}}/admin/ai/stats
+Authorization: Bearer {{adminToken}}
+
+> {%
+  client.test("统计有数据", () => {
+    client.assert(response.body.data.TOTAL > 0, "切片总数应大于 0");
+    client.assert(response.body.data.PROJECT > 0, "项目类应有切片");
+  });
+%}
+
+### 7 切片分页 —— 内容已转纯文本
+GET {{baseUrl}}/admin/ai/chunks?sourceType=PROJECT&page=1&size=5
+Authorization: Bearer {{adminToken}}
+
+> {%
+  const items = response.body.data.records;
+  client.test("切片可读", () => {
+    client.assert(items.length > 0, "应有切片");
+    items.forEach(c => client.assert(!c.content.includes("<p>"), "切片不应含 HTML 标签"));
+  });
+%}
+
+### 8 单条重建
+POST {{baseUrl}}/admin/ai/reindex/PROJECT/{{projectId}}
+Authorization: Bearer {{adminToken}}
+
+> {%
+  client.test("单条重建", () => {
+    client.assert(response.status === 200);
+    client.assert(response.body.data.chunks > 0, "苏绣应有切片");
+  });
+%}
+
+### 9 流式问答 —— 事件顺序 meta → delta → sources → done
+# @name chat8
+POST {{baseUrl}}/api/ai/chat
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+# 不要写 Accept: text/event-stream —— 会挡住参数错误时的 JSON 400（变 406）
+
+{ "question": "苏绣的工艺特点是什么？" }
+
+> {%
+  client.test("SSE 骨架完整", () => {
+    const body = response.body;
+    client.assert(body.includes("event:meta"), "应有 meta 事件");
+    client.assert(body.includes("event:delta"), "应有 delta 事件");
+    client.assert(body.includes("event:sources"), "应有 sources 事件");
+    client.assert(body.includes("event:done"), "应有 done 事件");
+    client.assert(body.indexOf("event:meta") < body.indexOf("event:done"), "顺序应为 meta 在前");
+  });
+  const match = response.body.match(/"sessionId":(\d+)/);
+  client.assert(match, "meta 事件里应有 sessionId");
+  client.global.set("sessionId", match[1]);
+%}
+
+### 10 会话列表 —— 含刚才的会话
+GET {{baseUrl}}/api/ai/sessions?page=1&size=50
+Authorization: Bearer {{userToken}}
+
+> {%
+  const items = response.body.data.records;
+  client.test("会话在列表里", () => {
+    client.assert(items.some(s => s.id === Number(client.global.get("sessionId"))), "应含新会话");
+    client.assert(items[0].title, "标题应自动生成");
+  });
+%}
+
+### 11 会话消息 —— 一问一答两条
+GET {{baseUrl}}/api/ai/sessions/{{sessionId}}/messages?page=1&size=20
+Authorization: Bearer {{userToken}}
+
+> {%
+  const items = response.body.data.records;
+  client.test("消息落库", () => {
+    client.assert(items.length >= 2, "至少一问一答");
+    client.assert(items[0].role === "USER", "第一条应为用户");
+    client.assert(items[1].role === "ASSISTANT", "第二条应为助手");
+    client.assert(items[1].sources.length > 0, "回答应带引用来源");
+  });
+%}
+
+### 12 多轮追问 —— 复用同一会话
+POST {{baseUrl}}/api/ai/chat
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+# 不要写 Accept: text/event-stream —— 会挡住参数错误时的 JSON 400（变 406）
+
+{ "sessionId": {{sessionId}}, "question": "它和昆曲有什么区别？" }
+
+> {%
+  const body = response.body;
+  client.test("多轮可续", () => {
+    client.assert(body.includes("event:done"), "应正常结束");
+    client.assert(body.includes("\"sessionId\":" + client.global.get("sessionId")), "应复用同一会话");
+  });
+%}
+
+### 13 拍图识别（游客）—— 离线模式下降级但不报错
+POST {{baseUrl}}/api/ai/identify
+Content-Type: multipart/form-data; boundary=----demo
+
+------demo
+Content-Disposition: form-data; name="file"; filename="demo.png"
+Content-Type: image/png
+
+< ./assets/demo.png
+------demo--
+
+> {%
+  client.test("游客可识别", () => {
+    client.assert(response.status === 200, "应返回 200");
+    client.assert(response.body.data.sessionId > 0, "应创建会话");
+    client.assert(response.body.data.mode.length > 0, "应告知运行模式");
+  });
+%}
+
+### 14 拍图识别（登录用户）
+POST {{baseUrl}}/api/ai/identify
+Authorization: Bearer {{userToken}}
+Content-Type: multipart/form-data; boundary=----demo
+
+------demo
+Content-Disposition: form-data; name="file"; filename="demo.png"
+Content-Type: image/png
+
+< ./assets/demo.png
+------demo--
+
+> {%
+  client.test("登录用户可识别", () => {
+    client.assert(response.status === 200);
+    client.assert(response.body.data.result !== null, "应返回结构化结果");
+  });
+%}
+
+### 15 普通用户访问后台运维 —— 403
+GET {{baseUrl}}/admin/ai/stats
+Authorization: Bearer {{userToken}}
+
+> {% client.assert(response.status === 403, "应返回 403"); %}
+
+### 16 后台会话列表 —— 能看到游客会话与消息条数
+GET {{baseUrl}}/admin/ai/sessions?page=1&size=5
+Authorization: Bearer {{adminToken}}
+
+> {%
+  client.test("后台会话", () => {
+    const first = response.body.data.records[0];
+    client.assert(response.status === 200);
+    client.assert(first.messageCount >= 0, "应带消息条数");
+    client.assert("accountId" in first, "应带归属账号");
+  });
+%}
+
+### 17 删除会话 —— 200
+POST {{baseUrl}}/api/ai/sessions/{{sessionId}}/delete
+Authorization: Bearer {{userToken}}
+
+> {% client.assert(response.body.code === 0, "删除应成功"); %}
+
+### 18 删除后查消息 —— 404
+GET {{baseUrl}}/api/ai/sessions/{{sessionId}}/messages
+Authorization: Bearer {{userToken}}
+
+> {%
+  client.test("会话已删", () => {
+    client.assert(response.status === 404);
+    client.assert(response.body.code === 40401);
+  });
+%}

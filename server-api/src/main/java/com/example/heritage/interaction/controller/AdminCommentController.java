@@ -3,7 +3,7 @@ package com.example.heritage.interaction.controller;
 import com.example.heritage.common.result.PageResult;
 import com.example.heritage.common.result.Result;
 import com.example.heritage.interaction.dto.CommentViolationDTO;
-import com.example.heritage.interaction.enums.BusinessType;
+import com.example.heritage.common.enums.BusinessType;
 import com.example.heritage.interaction.service.CommentService;
 import com.example.heritage.interaction.vo.CommentVO;
 import io.swagger.v3.oas.annotations.Operation;

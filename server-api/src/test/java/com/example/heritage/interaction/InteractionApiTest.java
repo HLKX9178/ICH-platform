@@ -8,7 +8,7 @@ import com.example.heritage.heritage.entity.HeritageProject;
 import com.example.heritage.heritage.enums.ProjectLevel;
 import com.example.heritage.heritage.repository.HeritageCategoryRepository;
 import com.example.heritage.heritage.repository.HeritageProjectRepository;
-import com.example.heritage.interaction.enums.BusinessType;
+import com.example.heritage.common.enums.BusinessType;
 import com.example.heritage.interaction.repository.BrowseHistoryRepository;
 import com.example.heritage.interaction.repository.CommentRepository;
 import com.example.heritage.interaction.repository.FavoriteRepository;

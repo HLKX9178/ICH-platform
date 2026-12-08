@@ -1,7 +1,7 @@
 package com.example.heritage.interaction.entity;
 
 import com.example.heritage.common.entity.BaseEntity;
-import com.example.heritage.interaction.enums.BusinessType;
+import com.example.heritage.common.enums.BusinessType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

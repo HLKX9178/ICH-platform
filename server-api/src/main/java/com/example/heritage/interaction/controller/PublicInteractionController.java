@@ -2,7 +2,7 @@ package com.example.heritage.interaction.controller;
 
 import com.example.heritage.common.result.PageResult;
 import com.example.heritage.common.result.Result;
-import com.example.heritage.interaction.enums.BusinessType;
+import com.example.heritage.common.enums.BusinessType;
 import com.example.heritage.interaction.service.CommentService;
 import com.example.heritage.interaction.service.FavoriteService;
 import com.example.heritage.interaction.service.FollowService;

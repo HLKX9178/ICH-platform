@@ -11,7 +11,7 @@ import com.example.heritage.common.result.PageResult;
 import com.example.heritage.interaction.dto.CommentDTO;
 import com.example.heritage.interaction.dto.CommentViolationDTO;
 import com.example.heritage.interaction.entity.Comment;
-import com.example.heritage.interaction.enums.BusinessType;
+import com.example.heritage.common.enums.BusinessType;
 import com.example.heritage.interaction.repository.CommentRepository;
 import com.example.heritage.interaction.vo.CommentVO;
 import com.example.heritage.security.SecurityUtils;

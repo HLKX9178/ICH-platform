@@ -1,7 +1,7 @@
 package com.example.heritage.interaction.repository;
 
 import com.example.heritage.interaction.entity.BrowseHistory;
-import com.example.heritage.interaction.enums.BusinessType;
+import com.example.heritage.common.enums.BusinessType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;

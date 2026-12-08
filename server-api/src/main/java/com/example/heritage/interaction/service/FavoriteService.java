@@ -6,7 +6,7 @@ import com.example.heritage.common.result.ErrorCode;
 import com.example.heritage.common.result.PageResult;
 import com.example.heritage.interaction.dto.FavoriteDTO;
 import com.example.heritage.interaction.entity.Favorite;
-import com.example.heritage.interaction.enums.BusinessType;
+import com.example.heritage.common.enums.BusinessType;
 import com.example.heritage.interaction.repository.FavoriteRepository;
 import com.example.heritage.interaction.vo.FavoriteVO;
 import com.example.heritage.interaction.vo.InteractionStateVO;

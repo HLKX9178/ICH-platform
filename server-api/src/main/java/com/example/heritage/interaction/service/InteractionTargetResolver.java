@@ -12,7 +12,7 @@ import com.example.heritage.content.repository.ActivityRepository;
 import com.example.heritage.content.repository.ArticleRepository;
 import com.example.heritage.heritage.entity.HeritageProject;
 import com.example.heritage.heritage.repository.HeritageProjectRepository;
-import com.example.heritage.interaction.enums.BusinessType;
+import com.example.heritage.common.enums.BusinessType;
 import com.example.heritage.product.entity.Product;
 import com.example.heritage.product.repository.ProductRepository;
 import com.example.heritage.work.entity.Work;

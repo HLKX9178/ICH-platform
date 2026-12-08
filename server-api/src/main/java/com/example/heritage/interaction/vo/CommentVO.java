@@ -1,7 +1,7 @@
 package com.example.heritage.interaction.vo;
 
 import com.example.heritage.interaction.entity.Comment;
-import com.example.heritage.interaction.enums.BusinessType;
+import com.example.heritage.common.enums.BusinessType;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.Instant;
